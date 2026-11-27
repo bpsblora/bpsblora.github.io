@@ -129,3 +129,4 @@ export function searchMasterData(query, options = {}) {
 
 /** Untuk pemindai OCR / pemrosesan massal: daftar kueri -> daftar hasil. */
 export const searchBatch = (queries, options) => queries.map(q => ({ query: q, result: searchMasterData(q, options) }));
+export const getRoots = () => INDEX.nodes[0];

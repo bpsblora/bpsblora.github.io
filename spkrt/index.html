@@ -10,35 +10,28 @@
 <body>
 <header class="bar"><div class="bar-in">
   <h1>Pencari Kode SPKRT 2027</h1>
-  <nav class="seg" aria-label="Mode tampilan">
-    <button data-view="cari" aria-pressed="true">Pencarian</button>
-    <button data-view="tree" aria-pressed="false">Jelajah Hierarki</button>
-  </nav>
   <button class="ibtn" id="btn-info" aria-label="Bantuan"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9.5"/><path d="M12 11v5.5M12 7.6v.1"/></svg></button>
 </div></header>
 
 <main>
-  <section id="v-cari">
-    <details class="guide" id="guide" open>
-      <summary>Panduan Penggunaan</summary>
-      <ul>
-        <li>Gunakan kolom pencarian di bawah ini untuk mencari kode komoditas, kualitas, atau potongan angka kode.</li>
-        <li>Anda dapat mencari dengan memasukkan beberapa kata kunci sekaligus (pisahkan dengan spasi).</li>
-        <li>Hasil pencarian dikelompokkan otomatis berdasarkan tingkat klasifikasi untuk mempermudah pemeriksaan.</li>
-      </ul>
-    </details>
-    <form id="f" role="search" autocomplete="off">
-      <div class="sbox">
-        <input id="q" type="text" inputmode="search" enterkeyhint="search" autocapitalize="none" spellcheck="false"
-               placeholder="Ketik nama komoditas, kualitas, atau kode (min. 3 huruf)..." aria-label="Cari">
-        <button type="button" id="clr" hidden aria-label="Hapus pencarian">×</button>
-        <button class="go" aria-label="Cari"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
-      </div>
-    </form>
-    <div id="note" class="note" hidden></div>
-    <div id="hasil" aria-live="polite"><div class="empty">Memuat data…</div></div>
-  </section>
-  <section id="v-tree" hidden><div id="tree"></div></section>
+  <details class="guide" id="guide" open>
+    <summary>Panduan Penggunaan</summary>
+    <ul>
+      <li>Klik baris yang bertanda panah untuk membuka isinya, dari Kelompok sampai Kualitas. Klik lagi untuk menutup.</li>
+      <li>Ketik di kolom pencarian (min. 3 huruf) untuk mencari nama atau potongan kode. Beberapa kata kunci dipisahkan spasi. Hasil tampil sebagai pohon dengan cabang yang terbuka otomatis.</li>
+      <li>Tombol Salin menyalin kode lengkap; + Antrean menyimpannya untuk disalin nanti. Tiga digit akhir kode kualitas ditandai hijau.</li>
+    </ul>
+  </details>
+  <form id="f" role="search" autocomplete="off">
+    <div class="sbox">
+      <input id="q" type="text" inputmode="search" enterkeyhint="search" autocapitalize="none" spellcheck="false"
+             placeholder="Ketik nama komoditas, kualitas, atau kode (min. 3 huruf)..." aria-label="Cari">
+      <button type="button" id="clr" hidden aria-label="Hapus pencarian">×</button>
+      <button class="go" aria-label="Cari"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
+    </div>
+  </form>
+  <div class="tools"><div id="note" class="note"></div><button class="lnk" id="collapse" type="button">Ciutkan semua</button></div>
+  <div id="tree" aria-live="polite"><div class="empty">Memuat data…</div></div>
 </main>
 
 <footer>Data berdasarkan Master Kode Komoditas SPKRT 2027 | Dibuat untuk memudahkan pencacahan &amp; pemeriksaan.</footer>
