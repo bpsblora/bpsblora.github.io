@@ -1,0 +1,2 @@
+{ "name": "pencari-kode-spkrt-2027", "private": true, "type": "module",
+  "scripts": { "start": "npx --yes serve ." } }
