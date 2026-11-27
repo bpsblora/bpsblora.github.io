@@ -3,7 +3,7 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1">
-<meta name="theme-color" content="#6B21A8">
+<meta name="theme-color" content="#290044">
 <title>Pencari Kode SPKRT 2027</title>
 <link rel="stylesheet" href="css/style.css">
 </head>
@@ -17,9 +17,9 @@
   <details class="guide" id="guide" open>
     <summary>Panduan Penggunaan</summary>
     <ul>
-      <li>Klik baris yang bertanda panah untuk membuka isinya, dari Kelompok sampai Kualitas. Klik lagi untuk menutup.</li>
+      <li>Klik baris yang bertanda panah untuk membuka isinya, dari Kelompok sampai Kualitas. Klik lagi untuk menutup. Tombol Buka semua / Ciutkan semua muncul sesuai keadaan pohon.</li>
       <li>Ketik di kolom pencarian (min. 3 huruf) untuk mencari nama atau potongan kode. Beberapa kata kunci dipisahkan spasi. Hasil tampil sebagai pohon dengan cabang yang terbuka otomatis.</li>
-      <li>Tombol Salin menyalin kode lengkap; + Antrean menyimpannya untuk disalin nanti. Tiga digit akhir kode kualitas ditandai hijau.</li>
+      <li>Tombol Salin menyalin kode lengkap; + Antrean menyimpannya untuk disalin nanti. Tiga digit akhir kode kualitas diberi tanda khusus.</li>
     </ul>
   </details>
   <form id="f" role="search" autocomplete="off">
@@ -30,7 +30,7 @@
       <button class="go" aria-label="Cari"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg></button>
     </div>
   </form>
-  <div class="tools"><div id="note" class="note"></div><button class="lnk" id="collapse" type="button">Ciutkan semua</button></div>
+  <div class="tools"><div id="note" class="note"></div><div class="tbtns"><button class="btn" id="expand" type="button" hidden>Buka semua</button><button class="btn" id="collapse" type="button" hidden>Ciutkan semua</button></div></div>
   <div id="tree" aria-live="polite"><div class="empty">Memuat data…</div></div>
 </main>
 

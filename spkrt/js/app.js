@@ -4,7 +4,7 @@ const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAl
 const esc = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 const reEsc = s => s.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const CHUNK = 80, DEEP_MAX = 400, QKEY = 'spkrt2027.antrean', GKEY = 'spkrt2027.panduan';
-let ready = false, vis = null, hits = new Set(), hl = [], deep = true, fullKids = new Set();
+let noteLines = [], ready = false, vis = null, hits = new Set(), hl = [], deep = true, fullKids = new Set();
 let queue = (() => { try { const a = JSON.parse(localStorage.getItem(QKEY)); return Array.isArray(a) ? a.map(String) : []; } catch { return []; } })();
 const saveQ = () => { try { localStorage.setItem(QKEY, JSON.stringify(queue)); } catch { } };
 
@@ -39,20 +39,44 @@ function ulHtml(n, all) {
 }
 function rowHtml(n) {
   const c = getChildren(n.k).length, open = c > 0 && isOpen(n), hit = hits.has(n.k);
-  return `<li class="tn${open ? ' open' : ''}${hit ? ' hit' : ''}" data-k="${n.k}"><div class="row${c ? ' fold' : ''}"${c ? ` role="button" tabindex="0" aria-expanded="${open}"` : ''}>` +
+  return `<li class="tn lv${n.lv}${open ? ' open' : ''}${hit ? ' hit' : ''}" data-k="${n.k}"><div class="row${c ? ' fold' : ''}"${c ? ` role="button" tabindex="0" aria-expanded="${open}"` : ''}>` +
     `<span class="chev" aria-hidden="true"></span><div class="rt"><span class="code">${codeHtml(n)}</span> - ${hit ? hi(n.n, hl) : esc(n.n)}${unit(n)}${c ? ` <span class="cnt">${c}</span>` : ''}</div>` +
     `<div class="acts">${acts(n)}</div></div>${open ? ulHtml(n) : ''}</li>`;
 }
 function renderTree() {
   const roots = getRoots().filter(n => !vis || vis.has(n.k));
   $('#tree').innerHTML = roots.length ? `<ul>${roots.map(rowHtml).join('')}</ul>` : empty('Tidak ada hasil. Coba kata kunci lain atau potongan kode.');
+  syncTools();
 }
 function setOpen(li, on) {
   if (on && !li.querySelector(':scope>ul')) li.insertAdjacentHTML('beforeend', ulHtml(getNode(li.dataset.k)));
   li.classList.toggle('open', on);
   li.querySelector(':scope>.row').setAttribute('aria-expanded', on);
 }
-const replaceKids = (li, all) => { li.querySelector(':scope>ul')?.remove(); li.insertAdjacentHTML('beforeend', ulHtml(getNode(li.dataset.k), all)); };
+const replaceKids = (li, all) => { li.querySelector(':scope>ul')?.remove(); li.insertAdjacentHTML('beforeend', ulHtml(getNode(li.dataset.k), all)); syncTools(); };
+
+/* tombol Buka semua / Ciutkan semua: muncul sesuai keadaan pohon */
+const BUDGET = 3000;
+function syncTools() {
+  $('#collapse').hidden = !document.querySelector('.tn.open');
+  $('#expand').hidden = !document.querySelector('.tn:not(.open)>.row.fold');
+}
+const showNote = extra => { $('#note').innerHTML = (extra ? [...noteLines, extra] : noteLines).join('<br>'); };
+function expandAll() {                       // per lapis (induk dulu), dibatasi agar HP tidak berat
+  let count = document.querySelectorAll('.tn').length, limited = false;
+  while (!limited) {
+    const todo = $$('.tn:not(.open)>.row.fold').map(r => r.parentElement);
+    if (!todo.length) break;
+    for (const li of todo) {
+      if (count >= BUDGET) { limited = true; break; }
+      const before = li.querySelectorAll('.tn').length;
+      setOpen(li, true); count += li.querySelectorAll('.tn').length - before;
+    }
+  }
+  showNote(limited ? `Dibuka sebagian (dibatasi ${BUDGET.toLocaleString('id-ID')} baris agar tetap ringan). Klik baris untuk membuka sisanya.` : '');
+  syncTools();
+}
+function collapseAll() { $$('.tn.open').forEach(li => setOpen(li, false)); showNote(''); syncTools(); }
 
 /* ---------- pencarian ---------- */
 function doSearch() {
@@ -76,14 +100,15 @@ function doSearch() {
     if (r.total && r.mode === 'fuzzy') lines.push('Tidak ada kecocokan persis; menampilkan hasil dengan toleransi salah ketik.');
     if (r.total && r.mode === 'partial') lines.push('Tidak ada yang cocok dengan semua kata; menampilkan yang cocok sebagian.');
   }
-  $('#note').innerHTML = lines.join('<br>');
+  noteLines = lines; showNote('');
   renderTree();
 }
 let timer;
 $('#q').addEventListener('input', () => { $('#clr').hidden = !$('#q').value; clearTimeout(timer); timer = setTimeout(doSearch, 150); });
 $('#f').addEventListener('submit', e => { e.preventDefault(); clearTimeout(timer); doSearch(); $('#q').blur(); });
 $('#clr').addEventListener('click', () => { $('#q').value = ''; doSearch(); $('#q').focus(); });
-$('#collapse').addEventListener('click', () => $$('.tn.open').forEach(li => setOpen(li, false)));
+$('#collapse').addEventListener('click', collapseAll);
+$('#expand').addEventListener('click', expandAll);
 
 /* ---------- salin & antrean ---------- */
 async function copyText(t) {
@@ -122,7 +147,7 @@ document.addEventListener('click', e => {
     else if (act === 'allkids') { fullKids.add(k); replaceKids(b.closest('.tn'), false); renderQ(); }
     return;
   }
-  const r = e.target.closest('.row.fold'); if (r) setOpen(r.parentElement, !r.parentElement.classList.contains('open'));
+  const r = e.target.closest('.row.fold'); if (r) { setOpen(r.parentElement, !r.parentElement.classList.contains('open')); syncTools(); }
 });
 document.addEventListener('keydown', e => {
   const r = e.target.closest?.('.row.fold');
