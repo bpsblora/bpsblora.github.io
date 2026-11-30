@@ -67,6 +67,7 @@ mark{background:#E7D6F4;color:inherit;border-radius:3px;padding:0 2px}
 .fold .chev::before{content:"";display:block;width:7px;height:7px;border:solid var(--pur);border-width:0 2px 2px 0;transform:rotate(-45deg);transition:transform .15s}
 .open>.fold .chev::before{transform:rotate(45deg)}
 .cnt{background:var(--pur-soft);color:var(--pur);border-radius:999px;padding:0 7px;font-size:.72rem;font-weight:700}
+.desc{margin-top:3px;font-size:.8rem;font-weight:400;line-height:1.4;color:var(--muted)}
 .moreli{margin:4px 0}
 @media(max-width:520px){.row{flex-wrap:wrap}.row .acts{margin-left:22px}}
 /* antrean */
