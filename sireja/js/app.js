@@ -1,4 +1,4 @@
-const API='GANTI_DENGAN_URL_WEB_APP_ANDA',$=id=>document.getElementById(id);
+const API='https://script.google.com/macros/s/AKfycbzjIJnQu2iKE_0xm60cd-ixU_3wko-IffsTu_VomFPWba5Tw6C46_s1FbZG7Butej3o/exec',$=id=>document.getElementById(id);
 const rg=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+(a+i));
 const FL={
 1:[{n:'PST',c:0xf6dfb8,x:5,y:5,w:7,h:7,d:['pelayanan','pengaduan']},
