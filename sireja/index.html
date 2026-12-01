@@ -1,886 +1,200 @@
 <!DOCTYPE html>
-<html lang="id">
-<head>
-<meta charset="utf-8">
+<html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <title>Sireja – Virtual Office</title>
 <style>
 :root{--bg:#fff;--fg:#1f2937;--ac:#2f80ed;--bd:#d1d5db}
 @media(prefers-color-scheme:dark){:root{--bg:#1f2937;--fg:#f3f4f6;--bd:#4b5563}}
-*{box-sizing:border-box}
-html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,-apple-system,sans-serif;background:#cfe8f7;color:var(--fg)}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#cfe8f7;color:var(--fg)}
 #g{position:fixed;inset:0}
-.bar{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;pointer-events:none;z-index:10}
-.bar>*{pointer-events:auto}
-.bar b{background:var(--bg);padding:8px 10px;border-radius:10px;box-shadow:0 2px 6px #0001;font-size:14px}
-.sp{flex:1}
-button{font:inherit;font-size:14px;border:1px solid var(--bd);background:var(--bg);color:var(--fg);padding:8px 12px;border-radius:10px;min-height:42px;cursor:pointer;box-shadow:0 2px 6px #0001}
-button:hover:not(:disabled){filter:brightness(.96)}
-button.p{background:var(--ac);color:#fff;border-color:var(--ac)}
-button.d{background:#ef4444;color:#fff;border-color:#ef4444}
-button:disabled{opacity:.45;cursor:not-allowed}
-#act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));display:none;font-weight:600;box-shadow:0 4px 14px #0004;z-index:10;padding:10px 18px}
-#info{position:fixed;left:10px;right:10px;bottom:calc(78px + env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none;z-index:10}
-#info span{background:var(--bg);padding:6px 12px;border-radius:10px;display:none;font-size:13px;box-shadow:0 2px 8px #0002}
-.ov{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px;z-index:20}
-.box{background:var(--bg);border-radius:14px;padding:16px;width:min(440px,100%);max-height:85vh;overflow:auto;box-shadow:0 10px 25px #0004}
-.box h3{margin:0 0 10px}
-.box input{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--fg);margin-bottom:10px}
-.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}
-.sw{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid var(--bd);min-height:36px}
-.sw.on{outline:3px solid var(--ac);outline-offset:2px}
-.ql{display:grid;grid-template-columns:repeat(auto-fill,minmax(165px,1fr));gap:6px;max-height:52vh;overflow:auto}
-.ql button{text-align:left;font-size:13px;line-height:1.3}
-.ql button.occ{border-style:dashed;opacity:.85}
-#toast{position:fixed;top:calc(68px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#111d;color:#fff;padding:10px 14px;border-radius:10px;display:none;max-width:90%;text-align:center;z-index:30;font-size:14px}
-</style>
-</head>
-<body>
+.bar{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;pointer-events:none}
+.bar>*{pointer-events:auto}.bar b{background:var(--bg);padding:8px 10px;border-radius:10px}.sp{flex:1}
+button{font:inherit;border:1px solid var(--bd);background:var(--bg);color:var(--fg);padding:8px 12px;border-radius:10px;min-height:44px}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button:disabled{opacity:.45}
+#act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));display:none;font-weight:600;box-shadow:0 4px 14px #0004}
+#info{position:fixed;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#info span{background:var(--bg);padding:6px 12px;border-radius:10px;display:none}
+.ov{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px}
+.box{background:var(--bg);border-radius:14px;padding:16px;width:min(440px,100%);max-height:85vh;overflow:auto}
+.box h3{margin:0 0 10px}.box input{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--fg);margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}.sw{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid var(--bd)}
+.ql{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}.ql button{text-align:left;font-size:13px}
+#toast{position:fixed;top:calc(110px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#111c;color:#fff;padding:10px 14px;border-radius:10px;display:none;max-width:90%;text-align:center}
+</style></head><body>
 <div id="g"></div>
-<div class="bar">
-  <b>SIREJA</b>
-  <b id="fl" style="cursor:pointer" title="Klik untuk pindah lantai">Lantai 1</b>
-  <b id="nm"></b>
-  <span class="sp"></span>
-  <button id="bc" class="d" style="display:none">Batalkan meja</button>
-  <button id="bk">Avatar</button>
-  <button id="bq">Meja & Rekan</button>
-</div>
+<div class="bar"><b>SIREJA</b><b id="fl"></b><b id="nm"></b><span class="sp"></span><button id="bc" style="display:none">Batalkan meja</button><button id="bk">Avatar</button><button id="bq">Mode cepat</button></div>
 <div id="info"><span id="it"></span></div>
-<button id="act" class="p"></button>
-<div id="toast"></div>
-
-<div class="ov" id="ml" style="display:flex">
-  <div class="box">
-    <h3>Masuk ke Sireja</h3>
-    <input id="tk" placeholder="Masukkan Token Pegawai" autocomplete="off" autocapitalize="off">
-    <button id="go" class="p" style="width:100%">Masuk</button>
-  </div>
-</div>
-
-<div class="ov" id="mk">
-  <div class="box">
-    <h3>Kustom Avatar</h3>
-    <div id="kb"></div>
-    <button id="kx" class="p" style="width:100%">Selesai</button>
-  </div>
-</div>
-
-<div class="ov" id="mq">
-  <div class="box">
-    <h3>Daftar Meja & Cari Rekan</h3>
-    <input id="qs" placeholder="Ketik nama rekan atau kode meja (mis. ipds-1)..." autocomplete="off">
-    <div class="ql" id="ql"></div>
-    <p style="margin:12px 0 0;text-align:right"><button id="qx">Tutup</button></p>
-  </div>
-</div>
-
+<button id="act" class="p"></button><div id="toast"></div>
+<div class="ov" id="ml" style="display:flex"><div class="box"><h3>Masuk ke Sireja</h3><input id="tk" placeholder="Token Anda" autocomplete="off" autocapitalize="off"><button id="go" class="p">Masuk</button></div></div>
+<div class="ov" id="mk"><div class="box"><h3>Kustom avatar</h3><div id="kb"></div><button id="kx" class="p">Selesai</button></div></div>
+<div class="ov" id="mq"><div class="box"><h3>Mode cepat</h3><div class="ql" id="ql"></div><p><button id="qx">Tutup</button></p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
 <script>
-const API = 'https://script.google.com/macros/s/AKfycbyqtT7AzRDzrxwwJ1aXJfUg2YYpyqOkvYd-oVDbOi4tZVV93u_gpBZKTdcXjZJtF_Ff/exec';
-const $ = id => document.getElementById(id);
-
-// Pengaturan skala sprite (ubah nilai ini jika ukuran kanvas SVG di Inkscape lebih besar/kecil)
-const SPRITE_CFG = {
-  avScale: 1.0,
-  deskScale: 1.0,
-  chairScale: 1.0
-};
-
-// Fallback SVG bawaan jika 7 aset pelengkap belum ditambahkan ke folder ./sprites/
-const FALLBACK_SVG = {
-  meja_highlight: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 96" width="96" height="96"><polygon points="41.6,50 80,69.2 54.4,82 16,62.8" fill="#2f80ed" fill-opacity="0.2" stroke="#2f80ed" stroke-width="2.5" stroke-linejoin="round"/><polygon points="41.6,53.5 73,69.2 54.4,78.5 23,62.8" fill="none" stroke="#93c5fd" stroke-width="1" stroke-dasharray="4 3"/></svg>`,
-  meja_pst: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" width="128" height="96"><polygon points="48,50 98,75 72.4,87.8 22.4,62.8" fill="#0f172a" opacity="0.16"/><polygon points="22.4,46.8 70.4,70.8 70.4,84 22.4,60" fill="#b45309"/><polygon points="70.4,70.8 96,58 96,71.2 70.4,84" fill="#92400e"/><polygon points="48,34 96,58 70.4,70.8 22.4,46.8" fill="#d97706" stroke="#78350f" stroke-width="0.8"/><polygon points="26,45 68,66 68,48 26,27" fill="#bae6fd" fill-opacity="0.55" stroke="#38bdf8" stroke-width="1.2"/></svg>`,
-  tangga: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" width="128" height="96"><polygon points="24,62 64,82 104,62 64,42" fill="#0f172a" opacity="0.16"/><polygon points="56,22 88,38 76,44 44,28" fill="#d6b08c" stroke="#78583c" stroke-width="0.7"/><polygon points="44,28 76,44 76,68 44,52" fill="#9c7756"/><polygon points="76,44 88,38 88,62 76,68" fill="#7c5d41"/><polygon points="44,34 76,50 64,56 32,40" fill="#d6b08c" stroke="#78583c" stroke-width="0.7"/><polygon points="32,40 64,56 64,74 32,58" fill="#9c7756"/><polygon points="64,56 76,50 76,68 64,74" fill="#7c5d41"/><polygon points="32,46 64,62 52,68 20,52" fill="#d6b08c" stroke="#78583c" stroke-width="0.7"/><polygon points="20,52 52,68 52,80 20,64" fill="#9c7756"/><polygon points="52,68 64,62 64,74 52,80" fill="#7c5d41"/><polygon points="20,58 52,74 40,80 8,64" fill="#d6b08c" stroke="#78583c" stroke-width="0.7"/><polygon points="8,64 40,80 40,86 8,70" fill="#9c7756"/><polygon points="40,80 52,74 52,80 40,86" fill="#7c5d41"/></svg>`,
-  rak_server: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 128" width="96" height="128"><polygon points="48,88 76,102 48,116 20,102" fill="#0f172a" opacity="0.2"/><polygon points="22,42 48,55 48,112 22,99" fill="#1e293b"/><polygon points="48,55 74,42 74,99 48,112" fill="#0f172a"/><polygon points="48,29 74,42 48,55 22,42" fill="#334155" stroke="#475569" stroke-width="0.8"/><circle cx="27" cy="49" r="1.5" fill="#22c55e"/><circle cx="31" cy="51" r="1.5" fill="#38bdf8"/><circle cx="27" cy="61" r="1.5" fill="#22c55e"/><circle cx="27" cy="73" r="1.5" fill="#22c55e"/><circle cx="31" cy="75" r="1.5" fill="#f59e0b"/></svg>`,
-  sofa_tunggu: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 128 96" width="128" height="96"><polygon points="56,48 104,72 78,85 30,61" fill="#0f172a" opacity="0.16"/><polygon points="58,28 106,52 98,56 50,32" fill="#475569"/><polygon points="50,32 98,56 98,72 50,48" fill="#334155"/><polygon points="98,56 106,52 106,68 98,72" fill="#1e293b"/><polygon points="50,44 98,68 78,78 30,54" fill="#64748b"/><polygon points="30,54 78,78 78,85 30,61" fill="#475569"/><polygon points="78,78 98,68 98,75 78,85" fill="#334155"/></svg>`,
-  lemari_arsip: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 112" width="96" height="112"><polygon points="48,76 74,89 48,102 22,89" fill="#0f172a" opacity="0.16"/><polygon points="24,42 52,56 52,98 24,84" fill="#94a3b8"/><polygon points="52,56 72,46 72,88 52,98" fill="#64748b"/><polygon points="44,32 72,46 52,56 24,42" fill="#cbd5e1" stroke="#64748b" stroke-width="0.8"/><line x1="24" y1="56" x2="52" y2="70" stroke="#475569" stroke-width="1"/><line x1="24" y1="70" x2="52" y2="84" stroke="#475569" stroke-width="1"/></svg>`,
-  tanaman: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 80" width="64" height="80"><ellipse cx="32" cy="66" rx="14" ry="7" fill="#0f172a" opacity="0.16"/><polygon points="22,50 42,50 39,66 25,66" fill="#c2410c"/><ellipse cx="32" cy="50" rx="10" ry="5" fill="#7c2d12"/><circle cx="32" cy="36" r="11" fill="#15803d"/><circle cx="25" cy="41" r="8" fill="#16a34a"/><circle cx="39" cy="41" r="8" fill="#166534"/><circle cx="32" cy="30" r="8" fill="#22c55e"/></svg>`
-};
-
-// Dekorasi ruang pada koordinat aman (tidak menghalangi pintu & jalur jalan)
-const PROPS = {
-  1: [
-    { key: 'rak_server', x: 3.8, y: 9.8, ox: 0.5, oy: 0.85 },
-    { key: 'rak_server', x: 3.8, y: 11.4, ox: 0.5, oy: 0.85 },
-    { key: 'sofa_tunggu', x: 21.5, y: 21.5, ox: 0.55, oy: 0.78 },
-    { key: 'lemari_arsip', x: 13.2, y: 16.8, ox: 0.5, oy: 0.85 },
-    { key: 'tanaman', x: 3.6, y: 22.3, ox: 0.5, oy: 0.82 },
-    { key: 'tanaman', x: 23.6, y: 22.3, ox: 0.5, oy: 0.82 },
-    { key: 'tanaman', x: 27.3, y: 16.5, ox: 0.5, oy: 0.82 }
-  ],
-  2: [
-    { key: 'lemari_arsip', x: 3.8, y: 22.2, ox: 0.5, oy: 0.85 },
-    { key: 'lemari_arsip', x: 15.0, y: 22.2, ox: 0.5, oy: 0.85 },
-    { key: 'tanaman', x: 13.3, y: 22.3, ox: 0.5, oy: 0.82 },
-    { key: 'tanaman', x: 27.3, y: 22.3, ox: 0.5, oy: 0.82 }
-  ]
-};
-
-const D = [], F = {}, SEAT = { N: [0, -0.75], S: [0, 0.75], W: [-0.75, 0], E: [0.75, 0] };
-
-function parseMap(j, f) {
-  const U = 32, m = { W: j.width, H: j.height, rooms: [], walls: [], doors: [] };
-  j.layers.forEach(L => (L.objects || []).forEach(o => {
-    const pr = {};
-    (o.properties || []).forEach(q => pr[q.name] = q.value);
-    const P = a => a.map(p => [(o.x + p.x) / U, (o.y + p.y) / U]);
-    if (L.name === 'lantai') m.floor = P(o.polygon);
-    else if (L.name === 'ruang') m.rooms.push({ n: o.name, c: parseInt(String(pr.warna).slice(1), 16), p: P(o.polygon) });
-    else if (L.name === 'dinding' || L.name === 'pintu') {
-      const p = P(o.polyline), a = L.name === 'dinding' ? m.walls : m.doors;
-      for (let i = 0; i < p.length - 1; i++) a.push([p[i][0], p[i][1], p[i + 1][0], p[i + 1][1]]);
-    } else if (L.name === 'meja') {
-      const dir = pr.arah || 'N';
-      D.push({ l: o.name, f: f, x: o.x / U, y: o.y / U, dir: dir, s: SEAT[dir] || SEAT.N, o: '', cfg: null });
-    } else if (L.name === 'titik') m[o.name] = { x: o.x / U, y: o.y / U };
-  }));
-  F[f] = m;
-}
-
-const iso = (x, y) => ({ x: (x - y) * 32, y: (x + y) * 16 });
-const ST = {
-  tk: '', name: '', my: null, f: 1, x: 20, y: 27,
-  tg: null, path: [], sit: false, busy: false, moving: false,
-  cfg: { skin: 0xf1c27d, hair: 0x2b1d14, shirt: 0x2f80ed, style: 0 }
-};
-
-function segD(px, py, a) {
-  const dx = a[2] - a[0], dy = a[3] - a[1];
-  const t = Math.max(0, Math.min(1, ((px - a[0]) * dx + (py - a[1]) * dy) / (dx * dx + dy * dy || 1)));
-  return Math.hypot(px - a[0] - t * dx, py - a[1] - t * dy);
-}
-
-function okPos(x, y) {
-  const m = F[ST.f];
-  if (x < 0.5 || y < 0.5 || x > m.W - 0.5 || y > m.H - 0.5) return false;
-  for (const w of m.walls) if (segD(x, y, w) < 0.3) return false;
-  for (const d of D) if (d.f === ST.f && Math.abs(x - d.x) < 0.8 && Math.abs(y - d.y) < 0.6) return false;
-  for (const p of (PROPS[ST.f] || [])) if (Math.abs(x - p.x) < 0.65 && Math.abs(y - p.y) < 0.65) return false;
-  return true;
-}
-
-function findPath(sx, sy, tx, ty) {
-  const m = F[ST.f], R = 0.5, cw = Math.ceil(m.W / R), ch = Math.ceil(m.H / R);
-  const k = (i, j) => j * cw + i;
-  const si = Math.round(sx / R), sj = Math.round(sy / R), ti = Math.round(tx / R), tj = Math.round(ty / R);
-  if (!okPos(ti * R, tj * R)) return null;
-  const g = new Map([[k(si, sj), 0]]), from = new Map(), open = [[0, si, sj]];
-  while (open.length) {
-    open.sort((a, b) => a[0] - b[0]);
-    const e = open.shift(), i = e[1], j = e[2];
-    if (i === ti && j === tj) {
-      const p = [];
-      let c = k(i, j);
-      while (c !== k(si, sj)) {
-        p.unshift([(c % cw) * R, Math.floor(c / cw) * R]);
-        c = from.get(c);
-      }
-      return p;
-    }
-    for (const d of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]) {
-      const ni = i + d[0], nj = j + d[1];
-      if (ni < 0 || nj < 0 || ni >= cw || nj >= ch || !okPos(ni * R, nj * R)) continue;
-      if (d[0] && d[1] && !(okPos(ni * R, j * R) && okPos(i * R, nj * R))) continue;
-      const nk = k(ni, nj), ng = g.get(k(i, j)) + (d[0] && d[1] ? 1.41 : 1);
-      if (!g.has(nk) || ng < g.get(nk)) {
-        g.set(nk, ng);
-        from.set(nk, k(i, j));
-        open.push([ng + Math.hypot(ni - ti, nj - tj), ni, nj]);
-      }
-    }
-  }
-  return null;
-}
-
-function standUp() {
-  const d = D.find(q => q.l === ST.my);
-  ST.sit = false;
-  if (d) {
-    ST.x += d.s[0] * 0.67;
-    ST.y += d.s[1] * 0.67;
-  }
-}
-
-function poly(g, c, pts, h) {
-  g.fillStyle(c, 1);
-  g.fillPoints(pts.map(p => {
-    const q = iso(p[0], p[1]);
-    return { x: q.x, y: q.y - (h || 0) };
-  }), true);
-}
-
-function hash(s) {
-  let h = 0;
-  for (let i = 0; i < s.length; i++) h = (h * 31 + s.charCodeAt(i)) >>> 0;
-  return h;
-}
-
-const SK = [0xf1c27d, 0xe0ac69, 0xc68642, 0x8d5524, 0xffdbac];
-const HR = [0x2b1d14, 0x6b3e1d, 0xc9a227, 0x111111, 0xb83232];
-const SH = [0x2f80ed, 0x27ae60, 0xe67e22, 0x9b59b6, 0xe74c3c, 0x34495e];
-
-function guest(n) {
-  const h = hash(n);
-  return { skin: SK[h % 5], hair: HR[(h >> 3) % 5], shirt: SH[(h >> 6) % 6], style: (h >> 9) % 3 };
-}
-
-function toast(m) {
-  const e = $('toast');
-  e.textContent = m;
-  e.style.display = 'block';
-  clearTimeout(toast.t);
-  toast.t = setTimeout(() => e.style.display = 'none', 3500);
-}
-
-async function call(a, d) {
-  const r = await fetch(API, {
-    method: 'POST',
-    headers: { 'Content-Type': 'text/plain' },
-    body: JSON.stringify(Object.assign({ a: a, token: ST.tk }, d || {}))
-  });
-  return r.json();
-}
-
-let S = null;
-
-class Main extends Phaser.Scene {
-  preload() {
-    // 18 sprite dari sireja.zip di folder ./sprites/
-    const coreSprites = [
-      'av_bayangan', 'av_badan', 'av_kaki', 'av_lengan', 'av_tangan', 'av_cangkir',
-      'av_kepala_depan', 'av_kepala_belakang',
-      'av_rambut_0_depan', 'av_rambut_0_belakang',
-      'av_rambut_1_depan', 'av_rambut_1_belakang',
-      'av_rambut_2_depan', 'av_rambut_2_belakang',
-      'meja', 'kursi', 'monitor_mati', 'monitor_nyala'
-    ];
-    coreSprites.forEach(k => this.load.svg(k, `./sprites/${k}.svg`));
-
-    // 7 sprite pelengkap (jika belum ada di ./sprites/, otomatis memakai FALLBACK_SVG)
-    Object.keys(FALLBACK_SVG).forEach(k => this.load.svg(k, `./sprites/${k}.svg`));
-
-    this.load.on('loaderror', file => {
-      if (FALLBACK_SVG[file.key]) {
-        const uri = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(FALLBACK_SVG[file.key]);
-        this.load.svg(file.key, uri);
-      }
-    });
-  }
-
-  create() {
-    S = this;
-    const d = ST.my && D.find(q => q.l === ST.my);
-    if (d) {
-      ST.f = d.f;
-      ST.x = d.x + d.s[0];
-      ST.y = d.y + d.s[1];
-      ST.sit = true;
-    }
-
-    S.cur = S.input.keyboard.createCursorKeys();
-    S.wasd = S.input.keyboard.addKeys('W,A,S,D');
-
-    S.input.on('pointerdown', p => {
-      if (ST.sit) return;
-      const q = findPath(ST.x, ST.y, (p.worldX / 32 + p.worldY / 16) / 2, (p.worldY / 16 - p.worldX / 32) / 2);
-      ST.path = q || [];
-      const n = ST.path.shift();
-      ST.tg = n ? { x: n[0], y: n[1] } : null;
-    });
-
-    S.scale.on('resize', () => S.setZoom());
-    S.lastD = 0;
-    S.build();
-  }
-
-  setZoom() {
-    S.cameras.main.setZoom(innerWidth < 700 ? 0.85 : 1.1);
-  }
-
-  makeAvatar(cfg) {
-    const c = this.add.container(0, 0);
-    const mk = key => this.add.image(0, 0, key).setOrigin(0.5, 0.9).setScale(SPRITE_CFG.avScale);
-
-    const bayangan = mk('av_bayangan');
-    const lenganB  = mk('av_lengan').setPosition(-2 * SPRITE_CFG.avScale, -1 * SPRITE_CFG.avScale);
-    const kaki     = mk('av_kaki');
-    const badan    = mk('av_badan');
-    const kepala   = mk('av_kepala_depan');
-    const rambut   = mk(`av_rambut_${cfg.style || 0}_depan`);
-    const lenganD  = mk('av_lengan');
-    const tangan   = mk('av_tangan');
-    const cangkir  = mk('av_cangkir').setVisible(false);
-
-    c.add([bayangan, lenganB, kaki, badan, kepala, rambut, lenganD, tangan, cangkir]);
-    c.parts = { bayangan, lenganB, kaki, badan, kepala, rambut, lenganD, tangan, cangkir };
-    c.dir = 'S';
-    this.applyAvatarCfg(c, cfg);
-    return c;
-  }
-
-  applyAvatarCfg(c, cfg) {
-    const p = c.parts;
-    const st = cfg.style || 0;
-    const back = (c.dir === 'N' || c.dir === 'W');
-    const flip = (c.dir === 'E' || c.dir === 'W');
-
-    const headKey = back ? 'av_kepala_belakang' : 'av_kepala_depan';
-    const hairKey = `av_rambut_${st}_${back ? 'belakang' : 'depan'}`;
-    if (p.kepala.texture.key !== headKey) p.kepala.setTexture(headKey);
-    if (p.rambut.texture.key !== hairKey) p.rambut.setTexture(hairKey);
-
-    p.kepala.setTint(cfg.skin);
-    p.tangan.setTint(cfg.skin);
-    p.rambut.setTint(cfg.hair);
-    p.badan.setTint(cfg.shirt);
-    p.lenganB.setTint(cfg.shirt);
-    p.lenganD.setTint(cfg.shirt);
-
-    c.setScale(flip ? -1 : 1, 1);
-  }
-
-  animateAvatar(c, cfg, time, pose) {
-    this.applyAvatarCfg(c, cfg);
-    const p = c.parts;
-    const sit = (pose === 'sit');
-    const walk = (pose === 'walk');
-    const k = time % 10000;
-
-    p.kaki.setVisible(!sit);
-    const yOff = sit ? 5 * SPRITE_CFG.avScale : (walk ? Math.abs(Math.sin(time / 110)) * -2 : Math.sin(time / 350) * 1);
-
-    [p.badan, p.kepala, p.rambut].forEach(part => { part.y = yOff; });
-    p.lenganD.y = yOff;
-    p.tangan.y = yOff;
-    p.lenganB.y = yOff - 1 * SPRITE_CFG.avScale;
-
-    p.kaki.angle = walk ? Math.sin(time / 110) * 14 : 0;
-    const armSwing = walk ? Math.sin(time / 110) * 20 : (sit ? Math.sin(time / 70) * 6 : 0);
-    p.lenganD.angle = armSwing;
-    p.tangan.angle = armSwing;
-    p.lenganB.angle = -armSwing;
-
-    const drinking = sit && k >= 4000 && k < 6000;
-    const stretch = sit && k >= 8000;
-    p.cangkir.setVisible(drinking);
-    p.cangkir.y = yOff;
-
-    if (drinking) {
-      p.lenganD.angle = -42;
-      p.tangan.angle = -42;
-      p.cangkir.angle = -42;
-    } else if (stretch) {
-      p.lenganD.angle = -135;
-      p.lenganB.angle = -135;
-    }
-  }
-
-  makeDesk(d) {
-    const isPST = d.l === 'pelayanan' || d.l === 'pengaduan';
-    const deskKey = isPST ? 'meja_pst' : 'meja';
-    const flip = (d.dir === 'E' || d.dir === 'W');
-    const frontSeat = (d.dir === 'S' || d.dir === 'E');
-    const p = iso(d.x, d.y);
-
-    const desk = this.add.image(0, 0, deskKey).setOrigin(0.5, 0.68).setScale(SPRITE_CFG.deskScale).setFlipX(flip);
-    const mon = this.add.image(0, 0, 'monitor_mati').setOrigin(0.5, 0.68).setScale(SPRITE_CFG.deskScale).setFlipX(flip);
-    const hi = this.add.image(0, 0, 'meja_highlight').setOrigin(0.5, 0.68).setScale(SPRITE_CFG.deskScale).setVisible(false);
-
-    const deskCont = this.add.container(p.x, p.y, [hi, desk, mon]);
-    deskCont.setDepth(d.x + d.y);
-
-    const chair = this.add.image(p.x + d.s[0] * 22, p.y + d.s[1] * 12, 'kursi')
-      .setOrigin(0.5, 0.75)
-      .setScale(SPRITE_CFG.chairScale)
-      .setFlipX(flip);
-    chair.setDepth(d.x + d.y + (frontSeat ? 0.25 : -0.25));
-
-    return { deskCont, mon, hi, chair, baseX: p.x, baseY: p.y };
-  }
-
-  build() {
-    S.children.removeAll(true);
-    const f = ST.f, m = F[f], g = S.add.graphics().setDepth(0);
-
-    // Lantai dasar & rumput luar lantai 1
-    if (f === 1) {
-      poly(g, 0x9ccc7a, [[0, 0], [m.W, 0], [m.W, m.H], [0, m.H]]);
-      const s = m.spawn;
-      poly(g, 0xd9d2c3, [[s.x - 1, s.y - 6], [s.x + 1, s.y - 6], [s.x + 1, m.H], [s.x - 1, m.H]]);
-    }
-    poly(g, 0xece7dc, m.floor);
-
-    // Warna & label ruangan
-    m.rooms.forEach(r => {
-      poly(g, r.c, r.p);
-      let cx = 0, cy = 0;
-      r.p.forEach(p => { cx += p[0]; cy += p[1]; });
-      const q = iso(cx / r.p.length, cy / r.p.length);
-      S.add.text(q.x, q.y, r.n.toUpperCase(), {
-        fontSize: '12px', color: '#475569', fontStyle: 'bold'
-      }).setOrigin(0.5).setAlpha(0.75).setDepth(1);
-    });
-
-    // Kusen pintu
-    g.lineStyle(5, 0x8b5a2b, 1);
-    m.doors.forEach(w => {
-      const a = iso(w[0], w[1]), b = iso(w[2], w[3]);
-      g.lineBetween(a.x, a.y, b.x, b.y);
-    });
-
-    // Dinding isometrik (otomatis transparan jika avatar di belakangnya)
-    S.walls = [];
-    m.walls.forEach(w => {
-      const L = Math.hypot(w[2] - w[0], w[3] - w[1]);
-      const n = Math.max(1, Math.ceil(L / 0.75));
-      for (let k = 0; k < n; k++) {
-        const x0 = w[0] + (w[2] - w[0]) * k / n;
-        const y0 = w[1] + (w[3] - w[1]) * k / n;
-        const x1 = w[0] + (w[2] - w[0]) * (k + 1) / n;
-        const y1 = w[1] + (w[3] - w[1]) * (k + 1) / n;
-        const cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, dp = cx + cy;
-        const a = iso(x0, y0);
-        const b = iso(x1 + (w[2] - w[0]) / L * 0.06, y1 + (w[3] - w[1]) / L * 0.06);
-        const h = S.add.graphics();
-        h.fillStyle(Math.abs(w[2] - w[0]) > Math.abs(w[3] - w[1]) ? 0xcbd5e1 : 0xb4c0cf, 1);
-        h.fillPoints([a, b, { x: b.x, y: b.y - 32 }, { x: a.x, y: a.y - 32 }], true);
-        h.lineStyle(2, 0x94a3b8, 1);
-        h.lineBetween(a.x, a.y - 32, b.x, b.y - 32);
-        h.setDepth(dp + 0.01);
-        S.walls.push({ g: h, cx: cx, cy: cy, dp: dp });
-      }
-    });
-
-    // Dekorasi ruangan (rak server, sofa, lemari arsip, tanaman)
-    (PROPS[f] || []).forEach(pr => {
-      const q = iso(pr.x, pr.y);
-      S.add.image(q.x, q.y, pr.key).setOrigin(pr.ox, pr.oy).setDepth(pr.x + pr.y);
-    });
-
-    // Sprite tangga
-    const t = m.tangga;
-    const tp = iso(t.x, t.y);
-    S.add.image(tp.x, tp.y, 'tangga').setOrigin(0.5, 0.72).setDepth(t.x + t.y);
-    S.add.text(tp.x, tp.y - 44, 'TANGGA', {
-      fontSize: '10px', color: '#334155', fontStyle: 'bold', backgroundColor: '#ffffffaa', padding: { x: 4, y: 1 }
-    }).setOrigin(0.5).setDepth(1000);
-
-    // Rakitan seluruh meja di lantai aktif
-    S.cd = D.filter(d => d.f === f);
-    S.cd.forEach(d => {
-      d.ui = S.makeDesk(d);
-      d.av = S.makeAvatar(d.cfg || guest(d.o || d.l));
-      d.av.dir = d.dir;
-      d.av.setDepth(d.x + d.s[0] + d.y + d.s[1] + 0.35);
-
-      const p = iso(d.x + d.s[0], d.y + d.s[1]);
-      d.av.setPosition(p.x, p.y + 4);
-      d.t = S.add.text(p.x, p.y - 54, '', {
-        fontSize: '10px', color: '#fff', backgroundColor: '#0f172acc', padding: { x: 4, y: 2 }
-      }).setOrigin(0.5).setDepth(1000);
-    });
-
-    // Avatar pengguna aktif
-    S.me = S.makeAvatar(ST.cfg);
-    S.cameras.main.startFollow(S.me, true, 0.12, 0.12);
-    S.setZoom();
-    S.cameras.main.fadeIn(220);
-    S.refresh();
-    $('fl').textContent = 'Lantai ' + f;
-  }
-
-  refresh() {
-    if (!S.cd) return;
-    S.cd.forEach(d => {
-      const mine = ST.my === d.l;
-      const tk = !!d.o;
-
-      d.ui.mon.setTexture(tk ? 'monitor_nyala' : 'monitor_mati');
-      d.ui.hi.setVisible(mine);
-
-      // Geser kursi: ditarik mundur saat kosong, merapat ke meja saat terisi
-      const pull = tk ? 15 : 22;
-      const pullY = tk ? 8 : 12;
-      d.ui.chair.setPosition(d.ui.baseX + d.s[0] * pull, d.ui.baseY + d.s[1] * pullY);
-
-      d.t.setText(tk ? d.o : '').setVisible(tk && !mine);
-      d.av.setVisible(tk && !mine);
-    });
-  }
-
-  sitAt(l) {
-    const d = D.find(q => q.l === l);
-    if (!d) return;
-    if (d.f !== ST.f) {
-      ST.f = d.f;
-      S.build();
-    }
-    ST.sit = false;
-    ST.tg = null;
-    ST.path = [];
-    ST.busy = true;
-    S.tweens.add({
-      targets: ST,
-      x: d.x + d.s[0],
-      y: d.y + d.s[1],
-      duration: 650,
-      ease: 'Sine.easeInOut',
-      onComplete: () => {
-        ST.busy = false;
-        ST.sit = true;
-        S.me.dir = d.dir;
-      }
-    });
-  }
-
-  go(targetFloor) {
-    const f = targetFloor || (ST.f === 1 ? 2 : 1);
-    if (f === ST.f) return;
-    const t = F[f].datang;
-    ST.f = f;
-    ST.x = t.x;
-    ST.y = t.y;
-    ST.tg = null;
-    ST.path = [];
-    ST.sit = false;
-    S.build();
-  }
-
-  update(time, dt) {
-    let vx = 0, vy = 0, c = S.cur, w = S.wasd;
-    if (c.up.isDown || w.W.isDown) { vx--; vy--; }
-    if (c.down.isDown || w.S.isDown) { vx++; vy++; }
-    if (c.left.isDown || w.A.isDown) { vx--; vy++; }
-    if (c.right.isDown || w.D.isDown) { vx++; vy--; }
-
-    if (ST.sit && (vx || vy)) standUp();
-
-    if (!ST.sit) {
-      if (!(vx || vy) && ST.tg) {
-        const dx = ST.tg.x - ST.x, dy = ST.tg.y - ST.y, m = Math.hypot(dx, dy);
-        if (m < 0.12) {
-          const n = ST.path && ST.path.shift();
-          ST.tg = n ? { x: n[0], y: n[1] } : null;
-        } else {
-          vx = dx / m;
-          vy = dy / m;
-        }
-      } else if (vx || vy) {
-        ST.tg = null;
-        ST.path = [];
-      }
-
-      const m = Math.hypot(vx, vy);
-      ST.moving = false;
-      if (m > 0 && !ST.busy) {
-        // Perbarui arah hadap avatar mengikuti vektor gerak
-        if (vx > 0 && vy >= 0) S.me.dir = 'E';
-        else if (vx <= 0 && vy > 0) S.me.dir = 'S';
-        else if (vx < 0 && vy <= 0) S.me.dir = 'W';
-        else if (vx >= 0 && vy < 0) S.me.dir = 'N';
-
-        const sp = 3.6 * Math.min(dt, 50) / 1000 / m;
-        const nx = ST.x + vx * sp, ny = ST.y + vy * sp;
-        let mv = false;
-        if (okPos(nx, ST.y)) { ST.x = nx; mv = true; }
-        if (okPos(ST.x, ny)) { ST.y = ny; mv = true; }
-        ST.moving = mv;
-        if (!mv) { ST.tg = null; ST.path = []; }
-      }
-    } else if (ST.my) {
-      const myDesk = D.find(q => q.l === ST.my);
-      if (myDesk) S.me.dir = myDesk.dir;
-    }
-
-    const p = iso(ST.x, ST.y);
-    S.me.setPosition(p.x, p.y).setDepth(ST.x + ST.y + 0.2);
-    S.animateAvatar(S.me, ST.cfg, time, ST.sit ? 'sit' : ST.moving ? 'walk' : 'idle');
-
-    // Transparansi dinding depan agar tidak menutupi avatar
-    const dpt = ST.x + ST.y;
-    S.walls.forEach(w => w.g.setAlpha(w.dp > dpt && Math.hypot(ST.x - w.cx, ST.y - w.cy) < 5 ? 0.28 : 1));
-
-    // Animasi avatar rekan kerja yang sedang duduk
-    if (time - S.lastD > 120) {
-      S.lastD = time;
-      S.cd.forEach(d => {
-        if (d.o && ST.my !== d.l) {
-          d.av.dir = d.dir;
-          S.animateAvatar(d.av, d.cfg || guest(d.o), time + hash(d.l) % 7000, 'sit');
-        }
-      });
-    }
-    hud();
-  }
-}
-
-let near = null, nearSt = false;
-
-function hud() {
-  const a = $('act'), it = $('it');
-  near = null;
-  let b = 1.8;
-  const t = F[ST.f].tangga;
-  nearSt = Math.hypot(ST.x - t.x, ST.y - t.y) < 2.2 && !ST.sit;
-
-  if (!nearSt) {
-    S.cd.forEach(d => {
-      const m = Math.hypot(ST.x - d.x, ST.y - d.y);
-      if (m < b) { b = m; near = d; }
-    });
-  }
-
-  let txt = '', btn = '';
-  if (nearSt) btn = ST.f === 1 ? 'Naik ke Lantai 2' : 'Turun ke Lantai 1';
-  else if (!near) txt = ST.f === 1 && ST.y > 23.5 ? 'Masuk ke gedung lewat pintu depan' : 'Dekati meja untuk memilih';
-  else if (near.l === ST.my) txt = 'Ini meja Anda (' + near.l + ')';
-  else if (near.o) txt = 'Meja ' + near.l + ': ' + near.o;
-  else if (ST.my) txt = 'Anda sudah memiliki meja (' + ST.my + ')';
-  else btn = 'Reservasi ' + near.l;
-
-  it.textContent = txt;
-  it.style.display = txt ? 'inline-block' : 'none';
-  a.style.display = btn ? 'block' : 'none';
-  if (btn) a.textContent = btn;
-}
-
-$('act').onclick = () => {
-  if (nearSt) S.go();
-  else if (near) doRes(near.l);
-};
-
-$('fl').onclick = () => {
-  if (S) {
-    if (ST.sit) standUp();
-    S.go();
-  }
-};
-
-function locate() {
-  return new Promise((ok, no) => {
-    if (!navigator.geolocation) return no('Browser tidak mendukung lokasi.');
-    navigator.geolocation.getCurrentPosition(
-      p => ok(p.coords),
-      () => no('Lokasi tidak bisa dibaca. Aktifkan izin lokasi.'),
-      { enableHighAccuracy: true, timeout: 12000 }
-    );
-  });
-}
-
-async function doRes(l) {
-  const btn = $('act');
-  const prevTxt = btn.textContent;
-  btn.disabled = true;
-  btn.textContent = 'Memproses...';
-  try {
-    const c = await locate();
-    const r = await call('reserve', { desk: l, lat: c.latitude, lng: c.longitude });
-    if (r.desks) applyData(r);
-    if (r.ok) {
-      S.sitAt(l);
-      toast('Reservasi berhasil! Selamat bekerja.');
-    } else {
-      toast(r.msg || 'Reservasi gagal');
-    }
-  } catch (e) {
-    toast(typeof e === 'string' ? e : 'Gagal terhubung ke server');
-  }
-  btn.disabled = false;
-  btn.textContent = prevTxt;
-}
-
-$('bc').onclick = async () => {
-  const b = $('bc');
-  b.disabled = true;
-  try {
-    const r = await call('cancel');
-    if (r.ok) {
-      standUp();
-      applyData(r);
-      toast('Reservasi dibatalkan');
-    } else {
-      toast(r.msg);
-    }
-  } catch (e) {
-    toast('Gagal terhubung ke server');
-  }
-  b.disabled = false;
-};
-
-function applyData(r) {
-  if (!r || !r.desks) return;
-  D.forEach(d => {
-    const x = r.desks[d.l];
-    d.o = x ? x.n : '';
-    d.cfg = x && x.a || null;
-  });
-  const m = D.find(d => d.o && d.o === ST.name);
-  ST.my = m ? m.l : null;
-  if (!ST.my) ST.sit = false;
-  $('bc').style.display = ST.my ? '' : 'none';
-  if (S) S.refresh();
-  qlRender();
-}
-
-async function poll() {
-  if (document.hidden || !S) return;
-  try {
-    applyData(await (await fetch(API)).json());
-  } catch (e) {}
-}
-
-function focusDesk(d) {
-  if (!S) return;
-  if (ST.sit) standUp();
-  if (d.f !== ST.f) S.go(d.f);
-  const q = findPath(ST.x, ST.y, d.x + d.s[0], d.y + d.s[1]);
-  if (q && q.length) {
-    ST.path = q;
-    const n = ST.path.shift();
-    ST.tg = n ? { x: n[0], y: n[1] } : null;
-  } else {
-    ST.x = d.x + d.s[0];
-    ST.y = d.y + d.s[1];
-  }
-  toast(`Menuju meja ${d.l} (${d.o})`);
-}
-
-function qlRender() {
-  const q = $('ql');
-  const term = ($('qs').value || '').trim().toLowerCase();
-  q.textContent = '';
-  D.filter(d => !term || d.l.toLowerCase().includes(term) || (d.o && d.o.toLowerCase().includes(term)))
-   .forEach(d => {
-     const b = document.createElement('button');
-     b.textContent = `L${d.f} · ${d.l}${d.o ? ' · ' + d.o : ' · kosong'}`;
-     if (d.o) {
-       b.className = 'occ';
-       b.title = 'Klik untuk menuju lokasi meja rekan';
-       b.onclick = () => { $('mq').style.display = 'none'; focusDesk(d); };
-     } else {
-       b.disabled = !!ST.my;
-       b.onclick = () => { $('mq').style.display = 'none'; doRes(d.l); };
-     }
-     q.appendChild(b);
-   });
-}
-
-$('qs').oninput = qlRender;
-$('bq').onclick = () => { $('qs').value = ''; qlRender(); $('mq').style.display = 'flex'; $('qs').focus(); };
-$('qx').onclick = () => { $('mq').style.display = 'none'; };
-
-const OPT = { skin: SK, hair: HR, shirt: SH };
-function kb() {
-  const e = $('kb');
-  e.textContent = '';
-  [['skin', 'Kulit'], ['hair', 'Rambut'], ['shirt', 'Baju']].forEach(([k, n]) => {
-    const h = document.createElement('div');
-    h.textContent = n;
-    e.appendChild(h);
-    const r = document.createElement('div');
-    r.className = 'row';
-    OPT[k].forEach(c => {
-      const b = document.createElement('button');
-      b.className = 'sw' + (ST.cfg[k] === c ? ' on' : '');
-      b.style.background = '#' + c.toString(16).padStart(6, '0');
-      b.onclick = () => { ST.cfg[k] = c; kb(); saveAv(); };
-      r.appendChild(b);
-    });
-    e.appendChild(r);
-  });
-  const h = document.createElement('div');
-  h.textContent = 'Gaya rambut';
-  e.appendChild(h);
-  const r = document.createElement('div');
-  r.className = 'row';
-  ['Pendek', 'Panjang', 'Topi'].forEach((n, i) => {
-    const b = document.createElement('button');
-    b.textContent = n;
-    if ((ST.cfg.style || 0) === i) b.className = 'p';
-    b.onclick = () => { ST.cfg.style = i; kb(); saveAv(); };
-    r.appendChild(b);
-  });
-  e.appendChild(r);
-}
-
-let svT;
-function saveAv() {
-  clearTimeout(svT);
-  svT = setTimeout(() => call('avatar', { avatar: ST.cfg }).catch(() => {}), 700);
-}
-
-$('bk').onclick = () => { kb(); $('mk').style.display = 'flex'; };
-$('kx').onclick = () => { $('mk').style.display = 'none'; };
-
-async function login() {
-  try {
-    const r = await call('login');
-    if (!r.ok) {
-      toast(r.msg || 'Token tidak ditemukan');
-      return false;
-    }
-    ST.name = r.nama;
-    if (r.avatar) ST.cfg = Object.assign({}, ST.cfg, r.avatar);
-    localStorage.setItem('sireja_tk', ST.tk);
-    return true;
-  } catch (e) {
-    toast('Gagal terhubung ke server');
-    return false;
-  }
-}
-
-async function start() {
-  $('ml').style.display = 'none';
-  $('nm').textContent = ST.name;
-  try {
-    const j = await Promise.all([1, 2].map(f => fetch(`./maps/lantai${f}.json`).then(r => r.json())));
-    parseMap(j[0], 1);
-    parseMap(j[1], 2);
-  } catch (e) {
-    toast('Peta gagal dimuat');
-    return;
-  }
-  ST.x = F[1].spawn.x;
-  ST.y = F[1].spawn.y;
-  try {
-    const r = await (await fetch(API)).json();
-    D.forEach(d => {
-      const x = r.desks[d.l];
-      d.o = x ? x.n : '';
-      d.cfg = x && x.a || null;
-    });
-  } catch (e) {}
-  const m = D.find(d => d.o && d.o === ST.name);
-  ST.my = m ? m.l : null;
-  $('bc').style.display = ST.my ? '' : 'none';
-  new Phaser.Game({
-    type: Phaser.AUTO,
-    parent: 'g',
-    backgroundColor: '#cfe8f7',
-    scale: { mode: Phaser.Scale.RESIZE, width: innerWidth, height: innerHeight },
-    scene: Main
-  });
-  setInterval(poll, 30000);
-  document.addEventListener('visibilitychange', poll);
-}
-
-$('go').onclick = async () => {
-  ST.tk = $('tk').value.trim();
-  if (!ST.tk) return;
-  $('go').disabled = true;
-  if (await login()) start();
-  $('go').disabled = false;
-};
-
-$('tk').onkeydown = e => {
-  if (e.key === 'Enter') $('go').click();
-};
-
-(async () => {
-  ST.tk = localStorage.getItem('sireja_tk') || '';
-  if (ST.tk && await login()) start();
-})();
-</script>
-</body>
-</html>
+const API='https://script.google.com/macros/s/AKfycbyqtT7AzRDzrxwwJ1aXJfUg2YYpyqOkvYd-oVDbOi4tZVV93u_gpBZKTdcXjZJtF_Ff/exec',$=id=>document.getElementById(id);
+const rg=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+(a+i));
+const D=[],F={},SEAT={N:[0,-.75],S:[0,.75],W:[-.75,0],E:[.75,0]};
+function parseMap(j,f){const U=32,m={W:j.width,H:j.height,rooms:[],walls:[],doors:[]};
+ j.layers.forEach(L=>(L.objects||[]).forEach(o=>{const pr={};(o.properties||[]).forEach(q=>pr[q.name]=q.value);
+  const P=a=>a.map(p=>[(o.x+p.x)/U,(o.y+p.y)/U]);
+  if(L.name==='lantai')m.floor=P(o.polygon);
+  else if(L.name==='ruang')m.rooms.push({n:o.name,c:parseInt(String(pr.warna).slice(1),16),p:P(o.polygon)});
+  else if(L.name==='dinding'||L.name==='pintu'){const p=P(o.polyline),a=L.name==='dinding'?m.walls:m.doors;for(let i=0;i<p.length-1;i++)a.push([p[i][0],p[i][1],p[i+1][0],p[i+1][1]])}
+  else if(L.name==='meja')D.push({l:o.name,f:f,x:o.x/U,y:o.y/U,s:SEAT[pr.arah||'N'],o:'',cfg:null});
+  else if(L.name==='titik')m[o.name]={x:o.x/U,y:o.y/U}}));F[f]=m}
+const iso=(x,y)=>({x:(x-y)*32,y:(x+y)*16});
+const ST={tk:'',name:'',my:null,f:1,x:20,y:27,tg:null,sit:false,busy:false,moving:false,fr:true,fl:false,path:[],cfg:{skin:0xf1c27d,hair:0x2b1d14,shirt:0x2f80ed,style:0}};
+function segD(px,py,a){const dx=a[2]-a[0],dy=a[3]-a[1],t=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy)}
+function okPos(x,y){const m=F[ST.f];if(x<.5||y<.5||x>m.W-.5||y>m.H-.5)return false;
+ for(const w of m.walls)if(segD(x,y,w)<.3)return false;
+ for(const d of D)if(d.f===ST.f&&Math.abs(x-d.x)<.8&&Math.abs(y-d.y)<.6)return false;return true}
+function findPath(sx,sy,tx,ty){const m=F[ST.f],R=.5,cw=Math.ceil(m.W/R),ch=Math.ceil(m.H/R),k=(i,j)=>j*cw+i,si=Math.round(sx/R),sj=Math.round(sy/R),ti=Math.round(tx/R),tj=Math.round(ty/R);
+ if(!okPos(ti*R,tj*R))return null;const g=new Map([[k(si,sj),0]]),from=new Map(),open=[[0,si,sj]];
+ while(open.length){open.sort((a,b)=>a[0]-b[0]);const e=open.shift(),i=e[1],j=e[2];
+  if(i===ti&&j===tj){const p=[];let c=k(i,j);while(c!==k(si,sj)){p.unshift([(c%cw)*R,Math.floor(c/cw)*R]);c=from.get(c)}return p}
+  for(const d of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+d[0],nj=j+d[1];if(ni<0||nj<0||ni>=cw||nj>=ch||!okPos(ni*R,nj*R))continue;
+   if(d[0]&&d[1]&&!(okPos(ni*R,j*R)&&okPos(i*R,nj*R)))continue;
+   const nk=k(ni,nj),ng=g.get(k(i,j))+(d[0]&&d[1]?1.41:1);if(!g.has(nk)||ng<g.get(nk)){g.set(nk,ng);from.set(nk,k(i,j));open.push([ng+Math.hypot(ni-ti,nj-tj),ni,nj])}}}
+ return null}
+function standUp(){const d=D.find(q=>q.l===ST.my);ST.sit=false;if(d){ST.x+=d.s[0]*.67;ST.y+=d.s[1]*.67}}
+function poly(g,c,pts,h){g.fillStyle(c,1);g.fillPoints(pts.map(p=>{const q=iso(p[0],p[1]);return{x:q.x,y:q.y-(h||0)}}),true)}
+function box(g,x,y,w,d,h,top,l,r){const L=[x-w/2,y+d/2],F=[x+w/2,y+d/2],R=[x+w/2,y-d/2],B=[x-w/2,y-d/2];
+ const s=(P,Q,c)=>{const p=iso(P[0],P[1]),q=iso(Q[0],Q[1]);g.fillStyle(c,1);g.fillPoints([p,q,{x:q.x,y:q.y-h},{x:p.x,y:p.y-h}],true)};
+ s(L,F,l);s(F,R,r);poly(g,top,[B,R,F,L],h)}
+function drawAv(g,c,t,pose){g.clear();const sit=pose==='sit',w=pose==='walk',sw=w?Math.sin(t/100)*4:0,k=t%10000;
+ if(!sit){g.fillStyle(0x334155,1);g.fillRect(-5,-10,4,10+sw/2);g.fillRect(1,-10,4,10-sw/2)}
+ g.fillStyle(c.shirt,1);g.fillRoundedRect(-7,-25,14,16,3);
+ let ar=[[-9,-12+sw],[9,-12-sw]];
+ if(sit){const ty=Math.sin(t/70)*2;ar=[[-6,-13+ty],[6,-13-ty]];
+  if(k>=4000&&k<6000)ar[1]=[5,-28];else if(k>=8000)ar=[[-11,-42],[11,-42]]}
+ g.lineStyle(4,c.shirt,1);ar.forEach((a,i)=>g.lineBetween(i?7:-7,-22,a[0],a[1]));
+ g.fillStyle(c.skin,1);ar.forEach(a=>g.fillCircle(a[0],a[1],2.5));
+ if(sit&&k>=4000&&k<6000){g.fillStyle(0xffffff,1);g.fillRect(6,-31,5,6)}
+ g.fillStyle(c.skin,1);g.fillCircle(0,-31,7.5);
+ g.fillStyle(c.hair,1);g.slice(0,-31,8.2,Math.PI,2*Math.PI,false);g.fillPath();
+ if(c.style===1){g.fillRect(-8.2,-31,3,13);g.fillRect(5.2,-31,3,13)}
+ if(c.style===2)g.fillRect(-9,-33,18,3);
+ g.fillStyle(0x111111,1);g.fillCircle(-2.6,-30,1);g.fillCircle(2.6,-30,1)}
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h}
+const SK=[0xf1c27d,0xe0ac69,0xc68642,0x8d5524,0xffdbac],HR=[0x2b1d14,0x6b3e1d,0xc9a227,0x111111,0xb83232],SH=[0x2f80ed,0x27ae60,0xe67e22,0x9b59b6,0xe74c3c,0x34495e];
+function guest(n){const h=hash(n);return{skin:SK[h%5],hair:HR[(h>>3)%5],shirt:SH[(h>>6)%6],style:(h>>9)%3}}
+const ART=['meja','monitor_mati','monitor_nyala','kursi','av_bayangan','av_kaki','av_badan','av_lengan','av_tangan','av_cangkir','av_kepala_depan','av_kepala_belakang'].concat([0,1,2].map(i=>'av_rambut_'+i+'_depan'),[0,1,2].map(i=>'av_rambut_'+i+'_belakang'));
+let HAS=false;
+function mkAv(){
+ if(!HAS){const g=S.add.graphics();g.dr=(c,t,po)=>drawAv(g,c,t,po);return g}
+ const I=(k,x,y,ox,oy)=>S.add.image(x,y,k).setScale(.5).setOrigin(ox,oy),c=S.add.container(0,0),oh=10/26;
+ const sh=I('av_bayangan',0,0,.5,.5),lL=I('av_kaki',-2.8,-9,.5,0),lR=I('av_kaki',2.8,-9,.5,0),to=I('av_badan',0,-9,.5,1);
+ const arm=x=>{const a=S.add.container(x,-22),sl=I('av_lengan',0,0,.5,0),ha=I('av_tangan',0,11,.5,.5),cu=I('av_cangkir',1.5,11,.5,1).setVisible(false);a.add([sl,ha,cu]);a.sl=sl;a.ha=ha;a.cu=cu;return a};
+ const aL=arm(-7.3),aR=arm(7.3),hF=I('av_kepala_depan',0,-32,.5,oh),hB=I('av_kepala_belakang',0,-32,.5,oh),hr=[];
+ [0,1,2].forEach(i=>hr.push([I('av_rambut_'+i+'_depan',0,-32,.5,oh),I('av_rambut_'+i+'_belakang',0,-32,.5,oh)]));
+ c.add([sh,lL,lR,to,aL,aR,hB,hF].concat(hr[0],hr[1],hr[2]));
+ let sig='',rt=0;
+ c.dr=(cf,t,po,fr,fl,dt)=>{const k=t%10000,sit=po==='sit',w=po==='walk',e=1-Math.exp(-(dt||16)/90),sn=Math.sin(t/110);
+  const key=cf.skin+'/'+cf.hair+'/'+cf.shirt;if(key!==sig){sig=key;[hF,hB,aL.ha,aR.ha].forEach(i=>i.setTint(cf.skin));hr.forEach(h=>h.forEach(i=>i.setTint(cf.hair)));[to,aL.sl,aR.sl].forEach(i=>i.setTint(cf.shirt))}
+  c.setScale(fl?-1:1,1);lL.setVisible(!sit);lR.setVisible(!sit);
+  const by=w?-Math.abs(sn)*1.6:sit?0:Math.sin(t/600)*.5,st=sit&&k>=8000;
+  lL.rotation=w?sn*.55:0;lR.rotation=w?-sn*.55:0;
+  to.y=-9+by;to.scaleY=.5*(st?1.05:1);hF.y=hB.y=-32+by-(st?1:0);hr.forEach(h=>h.forEach(i=>i.y=-32+by-(st?1:0)));aL.y=aR.y=-22+by;
+  let tl=Math.sin(t/700)*.05,tr=-tl;
+  if(w){tl=sn*.6;tr=-sn*.6}
+  else if(sit){const ty=Math.sin(t/65)*.12;tl=-.55-ty;tr=.55+ty;if(k>=4000&&k<6000)tr=2.23;else if(st){tl=-3.4;tr=3.4}}
+  aL.rotation+=(tl-aL.rotation)*e;aR.rotation+=(tr-aR.rotation)*e;aR.cu.setVisible(sit&&k>=4400&&k<5800);
+  hF.setVisible(fr);hB.setVisible(!fr);hr.forEach((h,i)=>{h[0].setVisible(fr&&cf.style===i);h[1].setVisible(!fr&&cf.style===i)})};
+ return c}
+function face(d){return{fr:(-d.s[0]-d.s[1])>=0,fl:(-d.s[0]+d.s[1])<0}}
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+async function call(a,d){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({a:a,token:ST.tk},d||{}))});return r.json()}
+let S=null;
+class Main extends Phaser.Scene{
+preload(){ART.forEach(k=>this.load.svg(k,'assets/'+k+'.svg',{scale:2}))}
+create(){S=this;HAS=ART.every(k=>S.textures.exists(k));const d=ST.my&&D.find(q=>q.l===ST.my);if(d){ST.f=d.f;ST.x=d.x+d.s[0];ST.y=d.y+d.s[1];ST.sit=true;Object.assign(ST,{fr:face(d).fr,fl:face(d).fl})}
+ S.cur=S.input.keyboard.createCursorKeys();S.wasd=S.input.keyboard.addKeys('W,A,S,D');
+ S.input.on('pointerdown',p=>{if(ST.sit)return;const q=findPath(ST.x,ST.y,(p.worldX/32+p.worldY/16)/2,(p.worldY/16-p.worldX/32)/2);ST.path=q||[];const n=ST.path.shift();ST.tg=n?{x:n[0],y:n[1]}:null});
+ S.scale.on('resize',()=>S.setZoom());S.lastD=0;S.build()}
+setZoom(){S.cameras.main.setZoom(innerWidth<700?.85:1.1)}
+build(){S.children.removeAll(true);const f=ST.f,m=F[f],g=S.add.graphics().setDepth(0);
+ if(f===1){poly(g,0x9ccc7a,[[0,0],[m.W,0],[m.W,m.H],[0,m.H]]);const s=m.spawn;poly(g,0xd9d2c3,[[s.x-1,s.y-6],[s.x+1,s.y-6],[s.x+1,m.H],[s.x-1,m.H]])}
+ poly(g,0xece7dc,m.floor);
+ m.rooms.forEach(r=>{poly(g,r.c,r.p);let cx=0,cy=0;r.p.forEach(p=>{cx+=p[0];cy+=p[1]});const q=iso(cx/r.p.length,cy/r.p.length);
+  S.add.text(q.x,q.y,r.n.toUpperCase(),{fontSize:'12px',color:'#475569',fontStyle:'bold'}).setOrigin(.5).setAlpha(.7).setDepth(1)});
+ g.lineStyle(5,0x8b5a2b,1);m.doors.forEach(w=>{const a=iso(w[0],w[1]),b=iso(w[2],w[3]);g.lineBetween(a.x,a.y,b.x,b.y)});
+ S.walls=[];m.walls.forEach(w=>{const L=Math.hypot(w[2]-w[0],w[3]-w[1]),n=Math.max(1,Math.ceil(L/.75));
+  for(let k=0;k<n;k++){const x0=w[0]+(w[2]-w[0])*k/n,y0=w[1]+(w[3]-w[1])*k/n,x1=w[0]+(w[2]-w[0])*(k+1)/n,y1=w[1]+(w[3]-w[1])*(k+1)/n,cx=(x0+x1)/2,cy=(y0+y1)/2,dp=cx+cy,a=iso(x0,y0),b=iso(x1+(w[2]-w[0])/L*.06,y1+(w[3]-w[1])/L*.06),h=S.add.graphics();
+   h.fillStyle(Math.abs(w[2]-w[0])>Math.abs(w[3]-w[1])?0xcbd5e1:0xb4c0cf,1);h.fillPoints([a,b,{x:b.x,y:b.y-32},{x:a.x,y:a.y-32}],true);
+   h.lineStyle(2,0x94a3b8,1);h.lineBetween(a.x,a.y-32,b.x,b.y-32);h.setDepth(dp+.01);S.walls.push({g:h,cx:cx,cy:cy,dp:dp})}});
+ const t=m.tangga,sg=S.add.graphics().setDepth(t.x+t.y);for(let i=0;i<4;i++)box(sg,t.x,t.y-1.2+i*.5,1.6,.5,16-i*4,0xc9a27a,0x8a6a4f,0x6f543f);
+ const sp=iso(t.x,t.y-1.6);S.add.text(sp.x,sp.y-34,'TANGGA',{fontSize:'10px',color:'#475569'}).setOrigin(.5).setDepth(1000);
+ S.cd=D.filter(d=>d.f===f);
+ S.cd.forEach(d=>{const sp=iso(d.x+d.s[0],d.y+d.s[1]),p=iso(d.x,d.y),fc=face(d);d.fr=fc.fr;d.fl=fc.fl;d.g=S.add.graphics().setDepth(d.x+d.y);
+  if(HAS){d.ch=S.add.image(sp.x,sp.y,'kursi').setScale(.5).setOrigin(.5,32/44).setDepth(d.x+d.s[0]+d.y+d.s[1]-.3);
+   d.im=S.add.image(p.x,p.y,'meja').setScale(.5).setOrigin(.5,36/54).setDepth(d.x+d.y);
+   const mp=iso(d.x,d.y-.2);d.mo=S.add.image(mp.x,mp.y-7,'monitor_mati').setScale(.5).setOrigin(.5,33/36).setDepth(d.x+d.y+.02)}
+  d.av=mkAv().setDepth(d.x+d.s[0]+d.y+d.s[1]+.35);d.av.setPosition(sp.x,sp.y+(HAS?4:6));
+  d.t=S.add.text(sp.x,sp.y-(HAS?64:58),'',{fontSize:'10px',color:'#fff',backgroundColor:'#0009',padding:{x:3,y:1}}).setOrigin(.5).setDepth(1000)});
+ S.me=mkAv();S.cameras.main.startFollow(S.me,true,.1,.1);S.setZoom();S.cameras.main.fadeIn(250);S.refresh();$('fl').textContent='Lantai '+f}
+refresh(){if(!S.cd)return;S.cd.forEach(d=>{const mine=ST.my===d.l,tk=!!d.o;d.g.clear();
+  if(HAS){d.im.setTint(mine?0x9ec5ff:tk?0xd4dae3:0xffffff);d.mo.setTexture(tk?'monitor_nyala':'monitor_mati')}
+  else{box(d.g,d.x,d.y,1.2,.8,14,mine?0x2f80ed:tk?0x8d99a6:0xc58b4c,mine?0x1d5fb8:0x6b7280,mine?0x174a91:0x4b5563);
+   box(d.g,d.x,d.y-.2,.5,.1,26,0x1f2937,0x111827,0x0b1220)}
+  d.t.setText(tk?d.o:'').setVisible(tk&&!mine);d.av.setVisible(tk&&!mine)})}
+sitAt(l){const d=D.find(q=>q.l===l);if(!d)return;if(d.f!==ST.f){ST.f=d.f;S.build()}ST.sit=false;ST.tg=null;ST.busy=true;
+ S.tweens.add({targets:ST,x:d.x+d.s[0],y:d.y+d.s[1],duration:700,onComplete:()=>{ST.busy=false;ST.sit=true;const fc=face(d);ST.fr=fc.fr;ST.fl=fc.fl}})}
+go(){const f=ST.f===1?2:1,t=F[f].datang;ST.f=f;ST.x=t.x;ST.y=t.y;ST.tg=null;ST.sit=false;S.build()}
+update(time,dt){let vx=0,vy=0,c=S.cur,w=S.wasd;
+ if(c.up.isDown||w.W.isDown){vx--;vy--}if(c.down.isDown||w.S.isDown){vx++;vy++}
+ if(c.left.isDown||w.A.isDown){vx--;vy++}if(c.right.isDown||w.D.isDown){vx++;vy--}
+ if(ST.sit&&(vx||vy))standUp();
+ if(!ST.sit){if(!(vx||vy)&&ST.tg){const dx=ST.tg.x-ST.x,dy=ST.tg.y-ST.y,m=Math.hypot(dx,dy);if(m<.12){const n=ST.path&&ST.path.shift();ST.tg=n?{x:n[0],y:n[1]}:null}else{vx=dx/m;vy=dy/m}}else if(vx||vy){ST.tg=null;ST.path=[]}
+  const m=Math.hypot(vx,vy);ST.moving=false;
+  if(m>0&&!ST.busy){const sp=3.6*Math.min(dt,50)/1000/m,nx=ST.x+vx*sp,ny=ST.y+vy*sp;let mv=false;
+   if(okPos(nx,ST.y)){ST.x=nx;mv=true}if(okPos(ST.x,ny)){ST.y=ny;mv=true}ST.moving=mv;if(!mv){ST.tg=null;ST.path=[]}else{if(Math.abs(vx+vy)>.05)ST.fr=vx+vy>0;if(Math.abs(vx-vy)>.05)ST.fl=vx-vy<0}}}
+ const p=iso(ST.x,ST.y);S.me.setPosition(p.x,p.y+(ST.sit&&HAS?4:0)).setDepth(ST.x+ST.y+.2);
+ S.me.dr(ST.cfg,time,ST.sit?'sit':ST.moving?'walk':'idle',ST.fr,ST.fl,dt);
+ const dpt=ST.x+ST.y;S.walls.forEach(w=>w.g.setAlpha(w.dp>dpt&&Math.hypot(ST.x-w.cx,ST.y-w.cy)<5?.3:1));
+ if(time-S.lastD>150){S.lastD=time;S.cd.forEach(d=>{if(d.o&&ST.my!==d.l)d.av.dr(d.cfg||guest(d.o),time+hash(d.l)%7000,'sit',d.fr,d.fl,150)})}
+ hud()}}
+let near=null,nearSt=false;
+function hud(){const a=$('act'),it=$('it');near=null;let b=1.8;
+ const t=F[ST.f].tangga;nearSt=Math.hypot(ST.x-t.x,ST.y-t.y)<2.2&&!ST.sit;
+ if(!nearSt)S.cd.forEach(d=>{const m=Math.hypot(ST.x-d.x,ST.y-d.y);if(m<b){b=m;near=d}});
+ let txt='',btn='';
+ if(nearSt)btn=ST.f===1?'Naik ke lantai 2':'Turun ke lantai 1';
+ else if(!near)txt=ST.f===1&&ST.y>23.5?'Masuk ke gedung lewat pintu depan':'Dekati meja untuk memilih';
+ else if(near.l===ST.my)txt='Ini meja Anda ('+near.l+')';
+ else if(near.o)txt='Meja '+near.l+': '+near.o;
+ else if(ST.my)txt='Anda sudah memiliki meja ('+ST.my+')';
+ else btn='Reservasi '+near.l;
+ it.textContent=txt;it.style.display=txt?'inline-block':'none';a.style.display=btn?'block':'none';if(btn)a.textContent=btn}
+$('act').onclick=()=>{if(nearSt)S.go();else if(near)doRes(near.l)};
+function locate(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no('Browser tidak mendukung lokasi.');
+ navigator.geolocation.getCurrentPosition(p=>ok(p.coords),()=>no('Lokasi tidak bisa dibaca. Aktifkan izin lokasi.'),{enableHighAccuracy:true,timeout:12000})})}
+async function doRes(l){$('act').disabled=true;
+ try{const c=await locate(),r=await call('reserve',{desk:l,lat:c.latitude,lng:c.longitude});
+  if(r.desks)applyData(r);
+  if(r.ok){S.sitAt(l);toast('Reservasi berhasil! Selamat bekerja.')}else toast(r.msg||'Reservasi gagal')}
+ catch(e){toast(typeof e==='string'?e:'Gagal terhubung ke server')}$('act').disabled=false}
+$('bc').onclick=async()=>{try{const r=await call('cancel');if(r.ok){standUp();applyData(r);toast('Reservasi dibatalkan')}else toast(r.msg)}catch(e){toast('Gagal terhubung ke server')}};
+function applyData(r){if(!r||!r.desks)return;D.forEach(d=>{const x=r.desks[d.l];d.o=x?x.n:'';d.cfg=x&&x.a||null});
+ const m=D.find(d=>d.o&&d.o===ST.name);ST.my=m?m.l:null;if(!ST.my)ST.sit=false;
+ $('bc').style.display=ST.my?'':'none';if(S)S.refresh();qlRender()}
+async function poll(){if(document.hidden||!S)return;try{applyData(await(await fetch(API)).json())}catch(e){}}
+function qlRender(){const q=$('ql');q.textContent='';D.forEach(d=>{const b=document.createElement('button');b.textContent='L'+d.f+' · '+d.l+(d.o?' · '+d.o:' · kosong');b.disabled=!!d.o||!!ST.my;b.onclick=()=>{$('mq').style.display='none';doRes(d.l)};q.appendChild(b)})}
+$('bq').onclick=()=>{qlRender();$('mq').style.display='flex'};$('qx').onclick=()=>$('mq').style.display='none';
+const OPT={skin:SK,hair:HR,shirt:SH};
+function kb(){const e=$('kb');e.textContent='';[['skin','Kulit'],['hair','Rambut'],['shirt','Baju']].forEach(([k,n])=>{const h=document.createElement('div');h.textContent=n;e.appendChild(h);const r=document.createElement('div');r.className='row';
+  OPT[k].forEach(c=>{const b=document.createElement('button');b.className='sw';b.style.background='#'+c.toString(16).padStart(6,'0');b.onclick=()=>{ST.cfg[k]=c;saveAv()};r.appendChild(b)});e.appendChild(r)});
+ const h=document.createElement('div');h.textContent='Gaya rambut';e.appendChild(h);const r=document.createElement('div');r.className='row';
+ ['Pendek','Panjang','Topi'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{ST.cfg.style=i;saveAv()};r.appendChild(b)});e.appendChild(r)}
+let svT;function saveAv(){clearTimeout(svT);svT=setTimeout(()=>call('avatar',{avatar:ST.cfg}).catch(()=>{}),700)}
+$('bk').onclick=()=>{kb();$('mk').style.display='flex'};$('kx').onclick=()=>$('mk').style.display='none';
+async function login(){try{const r=await call('login');if(!r.ok){toast(r.msg||'Login gagal');return false}
+  ST.name=r.nama;if(r.avatar)ST.cfg=r.avatar;localStorage.setItem('sireja_tk',ST.tk);return true}catch(e){toast('Gagal terhubung ke server');return false}}
+async function start(){$('ml').style.display='none';$('nm').textContent=ST.name;
+ try{const j=await Promise.all([1,2].map(f=>fetch('maps/lantai'+f+'.json').then(r=>r.json())));parseMap(j[0],1);parseMap(j[1],2)}catch(e){toast('Peta gagal dimuat');return}
+ ST.x=F[1].spawn.x;ST.y=F[1].spawn.y;
+ try{const r=await(await fetch(API)).json();D.forEach(d=>{const x=r.desks[d.l];d.o=x?x.n:'';d.cfg=x&&x.a||null})}catch(e){}
+ const m=D.find(d=>d.o&&d.o===ST.name);ST.my=m?m.l:null;$('bc').style.display=ST.my?'':'none';
+ new Phaser.Game({type:Phaser.AUTO,parent:'g',backgroundColor:'#cfe8f7',scale:{mode:Phaser.Scale.RESIZE,width:innerWidth,height:innerHeight},scene:Main});
+ setInterval(poll,30000);document.addEventListener('visibilitychange',poll)}
+$('go').onclick=async()=>{ST.tk=$('tk').value.trim();if(!ST.tk)return;$('go').disabled=true;if(await login())start();$('go').disabled=false};
+(async()=>{ST.tk=localStorage.getItem('sireja_tk')||'';if(ST.tk&&await login())start()})();
+</script></body></html>
