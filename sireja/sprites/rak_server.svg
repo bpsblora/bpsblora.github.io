@@ -1,0 +1,20 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 96 128" width="96" height="128">
+  <polygon points="48,88 76,102 48,116 20,102" fill="#0f172a" opacity="0.2" />
+  
+  <polygon points="22,42 48,55 48,112 22,99" fill="#1e293b" />
+  <polygon points="48,55 74,42 74,99 48,112" fill="#0f172a" />
+  <polygon points="48,29 74,42 48,55 22,42" fill="#334155" stroke="#475569" stroke-width="0.8" />
+  
+  <g stroke="#475569" stroke-width="1">
+    <line x1="25" y1="52" x2="45" y2="62" />
+    <line x1="25" y1="64" x2="45" y2="74" />
+    <line x1="25" y1="76" x2="45" y2="86" />
+    <line x1="25" y1="88" x2="45" y2="98" />
+  </g>
+  <circle cx="27" cy="49" r="1.4" fill="#22c55e" />
+  <circle cx="31" cy="51" r="1.4" fill="#38bdf8" />
+  <circle cx="27" cy="61" r="1.4" fill="#22c55e" />
+  <circle cx="27" cy="73" r="1.4" fill="#22c55e" />
+  <circle cx="31" cy="75" r="1.4" fill="#f59e0b" />
+  <circle cx="27" cy="85" r="1.4" fill="#38bdf8" />
+</svg>
