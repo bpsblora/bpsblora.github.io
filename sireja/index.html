@@ -1,11 +1,26 @@
 <!DOCTYPE html>
 <html lang="id"><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
-<link rel="stylesheet" href="css/style.css">
-<link rel="shortcut icon" type="image/jpg" href="favicon.ico"/>
-
 <title>Sireja – Virtual Office</title>
-></head><body>
+<style>
+:root{--bg:#fff;--fg:#1f2937;--ac:#2f80ed;--bd:#d1d5db}
+@media(prefers-color-scheme:dark){:root{--bg:#1f2937;--fg:#f3f4f6;--bd:#4b5563}}
+*{box-sizing:border-box}html,body{margin:0;height:100%;overflow:hidden;font-family:system-ui,sans-serif;background:#cfe8f7;color:var(--fg)}
+#g{position:fixed;inset:0}
+.bar{position:fixed;top:0;left:0;right:0;display:flex;gap:6px;align-items:center;flex-wrap:wrap;padding:calc(8px + env(safe-area-inset-top,0px)) 10px 8px;pointer-events:none}
+.bar>*{pointer-events:auto}.bar b{background:var(--bg);padding:8px 10px;border-radius:10px}.sp{flex:1}
+button{font:inherit;border:1px solid var(--bd);background:var(--bg);color:var(--fg);padding:8px 12px;border-radius:10px;min-height:44px}
+button.p{background:var(--ac);color:#fff;border-color:var(--ac)}button:disabled{opacity:.45}
+#act{position:fixed;left:50%;transform:translateX(-50%);bottom:calc(24px + env(safe-area-inset-bottom,0px));display:none;font-weight:600;box-shadow:0 4px 14px #0004}
+#info{position:fixed;left:10px;right:10px;bottom:calc(80px + env(safe-area-inset-bottom,0px));text-align:center;pointer-events:none}
+#info span{background:var(--bg);padding:6px 12px;border-radius:10px;display:none}
+.ov{position:fixed;inset:0;background:#0006;display:none;align-items:center;justify-content:center;padding:16px}
+.box{background:var(--bg);border-radius:14px;padding:16px;width:min(440px,100%);max-height:85vh;overflow:auto}
+.box h3{margin:0 0 10px}.box input{width:100%;font:inherit;padding:10px;border:1px solid var(--bd);border-radius:10px;background:var(--bg);color:var(--fg);margin-bottom:10px}
+.row{display:flex;gap:8px;flex-wrap:wrap;margin:6px 0 12px}.sw{width:36px;height:36px;border-radius:50%;padding:0;border:2px solid var(--bd)}
+.ql{display:grid;grid-template-columns:repeat(auto-fill,minmax(140px,1fr));gap:6px}.ql button{text-align:left;font-size:13px}
+#toast{position:fixed;top:calc(110px + env(safe-area-inset-top,0px));left:50%;transform:translateX(-50%);background:#111c;color:#fff;padding:10px 14px;border-radius:10px;display:none;max-width:90%;text-align:center}
+</style></head><body>
 <div id="g"></div>
 <div class="bar"><b>SIREJA</b><b id="fl"></b><b id="nm"></b><span class="sp"></span><button id="bc" style="display:none">Batalkan meja</button><button id="bk">Avatar</button><button id="bq">Mode cepat</button></div>
 <div id="info"><span id="it"></span></div>
@@ -14,6 +29,141 @@
 <div class="ov" id="mk"><div class="box"><h3>Kustom avatar</h3><div id="kb"></div><button id="kx" class="p">Selesai</button></div></div>
 <div class="ov" id="mq"><div class="box"><h3>Mode cepat</h3><div class="ql" id="ql"></div><p><button id="qx">Tutup</button></p></div></div>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/phaser/3.80.1/phaser.min.js"></script>
-<script type="module" src="js/app.js"></script>
-
-</body></html>
+<script>
+const API='GANTI_DENGAN_URL_WEB_APP_ANDA',$=id=>document.getElementById(id);
+const rg=(p,a,b)=>Array.from({length:b-a+1},(_,i)=>p+(a+i));
+const D=[],F={},SEAT={N:[0,-.75],S:[0,.75],W:[-.75,0],E:[.75,0]};
+function parseMap(j,f){const U=32,m={W:j.width,H:j.height,rooms:[],walls:[],doors:[]};
+ j.layers.forEach(L=>(L.objects||[]).forEach(o=>{const pr={};(o.properties||[]).forEach(q=>pr[q.name]=q.value);
+  const P=a=>a.map(p=>[(o.x+p.x)/U,(o.y+p.y)/U]);
+  if(L.name==='lantai')m.floor=P(o.polygon);
+  else if(L.name==='ruang')m.rooms.push({n:o.name,c:parseInt(String(pr.warna).slice(1),16),p:P(o.polygon)});
+  else if(L.name==='dinding'||L.name==='pintu'){const p=P(o.polyline),a=L.name==='dinding'?m.walls:m.doors;for(let i=0;i<p.length-1;i++)a.push([p[i][0],p[i][1],p[i+1][0],p[i+1][1]])}
+  else if(L.name==='meja')D.push({l:o.name,f:f,x:o.x/U,y:o.y/U,s:SEAT[pr.arah||'N'],o:'',cfg:null});
+  else if(L.name==='titik')m[o.name]={x:o.x/U,y:o.y/U}}));F[f]=m}
+const iso=(x,y)=>({x:(x-y)*32,y:(x+y)*16});
+const ST={tk:'',name:'',my:null,f:1,x:20,y:27,tg:null,sit:false,busy:false,moving:false,cfg:{skin:0xf1c27d,hair:0x2b1d14,shirt:0x2f80ed,style:0}};
+function segD(px,py,a){const dx=a[2]-a[0],dy=a[3]-a[1],t=Math.max(0,Math.min(1,((px-a[0])*dx+(py-a[1])*dy)/(dx*dx+dy*dy||1)));return Math.hypot(px-a[0]-t*dx,py-a[1]-t*dy)}
+function okPos(x,y){const m=F[ST.f];if(x<.5||y<.5||x>m.W-.5||y>m.H-.5)return false;
+ for(const w of m.walls)if(segD(x,y,w)<.3)return false;
+ for(const d of D)if(d.f===ST.f&&Math.abs(x-d.x)<.8&&Math.abs(y-d.y)<.6)return false;return true}
+function findPath(sx,sy,tx,ty){const m=F[ST.f],R=.5,cw=Math.ceil(m.W/R),ch=Math.ceil(m.H/R),k=(i,j)=>j*cw+i,si=Math.round(sx/R),sj=Math.round(sy/R),ti=Math.round(tx/R),tj=Math.round(ty/R);
+ if(!okPos(ti*R,tj*R))return null;const g=new Map([[k(si,sj),0]]),from=new Map(),open=[[0,si,sj]];
+ while(open.length){open.sort((a,b)=>a[0]-b[0]);const e=open.shift(),i=e[1],j=e[2];
+  if(i===ti&&j===tj){const p=[];let c=k(i,j);while(c!==k(si,sj)){p.unshift([(c%cw)*R,Math.floor(c/cw)*R]);c=from.get(c)}return p}
+  for(const d of [[1,0],[-1,0],[0,1],[0,-1],[1,1],[1,-1],[-1,1],[-1,-1]]){const ni=i+d[0],nj=j+d[1];if(ni<0||nj<0||ni>=cw||nj>=ch||!okPos(ni*R,nj*R))continue;
+   if(d[0]&&d[1]&&!(okPos(ni*R,j*R)&&okPos(i*R,nj*R)))continue;
+   const nk=k(ni,nj),ng=g.get(k(i,j))+(d[0]&&d[1]?1.41:1);if(!g.has(nk)||ng<g.get(nk)){g.set(nk,ng);from.set(nk,k(i,j));open.push([ng+Math.hypot(ni-ti,nj-tj),ni,nj])}}}
+ return null}
+function standUp(){const d=D.find(q=>q.l===ST.my);ST.sit=false;if(d){ST.x+=d.s[0]*.67;ST.y+=d.s[1]*.67}}
+function poly(g,c,pts,h){g.fillStyle(c,1);g.fillPoints(pts.map(p=>{const q=iso(p[0],p[1]);return{x:q.x,y:q.y-(h||0)}}),true)}
+function box(g,x,y,w,d,h,top,l,r){const L=[x-w/2,y+d/2],F=[x+w/2,y+d/2],R=[x+w/2,y-d/2],B=[x-w/2,y-d/2];
+ const s=(P,Q,c)=>{const p=iso(P[0],P[1]),q=iso(Q[0],Q[1]);g.fillStyle(c,1);g.fillPoints([p,q,{x:q.x,y:q.y-h},{x:p.x,y:p.y-h}],true)};
+ s(L,F,l);s(F,R,r);poly(g,top,[B,R,F,L],h)}
+function drawAv(g,c,t,pose){g.clear();const sit=pose==='sit',w=pose==='walk',sw=w?Math.sin(t/100)*4:0,k=t%10000;
+ if(!sit){g.fillStyle(0x334155,1);g.fillRect(-5,-10,4,10+sw/2);g.fillRect(1,-10,4,10-sw/2)}
+ g.fillStyle(c.shirt,1);g.fillRoundedRect(-7,-25,14,16,3);
+ let ar=[[-9,-12+sw],[9,-12-sw]];
+ if(sit){const ty=Math.sin(t/70)*2;ar=[[-6,-13+ty],[6,-13-ty]];
+  if(k>=4000&&k<6000)ar[1]=[5,-28];else if(k>=8000)ar=[[-11,-42],[11,-42]]}
+ g.lineStyle(4,c.shirt,1);ar.forEach((a,i)=>g.lineBetween(i?7:-7,-22,a[0],a[1]));
+ g.fillStyle(c.skin,1);ar.forEach(a=>g.fillCircle(a[0],a[1],2.5));
+ if(sit&&k>=4000&&k<6000){g.fillStyle(0xffffff,1);g.fillRect(6,-31,5,6)}
+ g.fillStyle(c.skin,1);g.fillCircle(0,-31,7.5);
+ g.fillStyle(c.hair,1);g.slice(0,-31,8.2,Math.PI,2*Math.PI,false);g.fillPath();
+ if(c.style===1){g.fillRect(-8.2,-31,3,13);g.fillRect(5.2,-31,3,13)}
+ if(c.style===2)g.fillRect(-9,-33,18,3);
+ g.fillStyle(0x111111,1);g.fillCircle(-2.6,-30,1);g.fillCircle(2.6,-30,1)}
+function hash(s){let h=0;for(let i=0;i<s.length;i++)h=(h*31+s.charCodeAt(i))>>>0;return h}
+const SK=[0xf1c27d,0xe0ac69,0xc68642,0x8d5524,0xffdbac],HR=[0x2b1d14,0x6b3e1d,0xc9a227,0x111111,0xb83232],SH=[0x2f80ed,0x27ae60,0xe67e22,0x9b59b6,0xe74c3c,0x34495e];
+function guest(n){const h=hash(n);return{skin:SK[h%5],hair:HR[(h>>3)%5],shirt:SH[(h>>6)%6],style:(h>>9)%3}}
+function toast(m){const e=$('toast');e.textContent=m;e.style.display='block';clearTimeout(toast.t);toast.t=setTimeout(()=>e.style.display='none',3500)}
+async function call(a,d){const r=await fetch(API,{method:'POST',headers:{'Content-Type':'text/plain'},body:JSON.stringify(Object.assign({a:a,token:ST.tk},d||{}))});return r.json()}
+let S=null;
+class Main extends Phaser.Scene{
+create(){S=this;const d=ST.my&&D.find(q=>q.l===ST.my);if(d){ST.f=d.f;ST.x=d.x+d.s[0];ST.y=d.y+d.s[1];ST.sit=true}
+ S.cur=S.input.keyboard.createCursorKeys();S.wasd=S.input.keyboard.addKeys('W,A,S,D');
+ S.input.on('pointerdown',p=>{if(ST.sit)return;const q=findPath(ST.x,ST.y,(p.worldX/32+p.worldY/16)/2,(p.worldY/16-p.worldX/32)/2);ST.path=q||[];const n=ST.path.shift();ST.tg=n?{x:n[0],y:n[1]}:null});
+ S.scale.on('resize',()=>S.setZoom());S.lastD=0;S.build()}
+setZoom(){S.cameras.main.setZoom(innerWidth<700?.85:1.1)}
+build(){S.children.removeAll(true);const f=ST.f,m=F[f],g=S.add.graphics().setDepth(0);
+ if(f===1){poly(g,0x9ccc7a,[[0,0],[m.W,0],[m.W,m.H],[0,m.H]]);const s=m.spawn;poly(g,0xd9d2c3,[[s.x-1,s.y-6],[s.x+1,s.y-6],[s.x+1,m.H],[s.x-1,m.H]])}
+ poly(g,0xece7dc,m.floor);
+ m.rooms.forEach(r=>{poly(g,r.c,r.p);let cx=0,cy=0;r.p.forEach(p=>{cx+=p[0];cy+=p[1]});const q=iso(cx/r.p.length,cy/r.p.length);
+  S.add.text(q.x,q.y,r.n.toUpperCase(),{fontSize:'12px',color:'#475569',fontStyle:'bold'}).setOrigin(.5).setAlpha(.7).setDepth(1)});
+ g.lineStyle(5,0x8b5a2b,1);m.doors.forEach(w=>{const a=iso(w[0],w[1]),b=iso(w[2],w[3]);g.lineBetween(a.x,a.y,b.x,b.y)});
+ S.walls=m.walls.map(w=>{const h=S.add.graphics(),cx=(w[0]+w[2])/2,cy=(w[1]+w[3])/2,dp=cx+cy,a=iso(w[0],w[1]),b=iso(w[2],w[3]);
+  h.fillStyle(Math.abs(w[2]-w[0])>Math.abs(w[3]-w[1])?0xcbd5e1:0xb4c0cf,1);h.fillPoints([a,b,{x:b.x,y:b.y-44},{x:a.x,y:a.y-44}],true);
+  h.lineStyle(2,0x94a3b8,1);h.lineBetween(a.x,a.y-44,b.x,b.y-44);h.setDepth(dp+.01);return{g:h,cx:cx,cy:cy,dp:dp}});
+ const t=m.tangga,sg=S.add.graphics().setDepth(t.x+t.y);for(let i=0;i<4;i++)box(sg,t.x,t.y-1.2+i*.5,1.6,.5,16-i*4,0xc9a27a,0x8a6a4f,0x6f543f);
+ const sp=iso(t.x,t.y-1.6);S.add.text(sp.x,sp.y-34,'TANGGA',{fontSize:'10px',color:'#475569'}).setOrigin(.5).setDepth(1000);
+ S.cd=D.filter(d=>d.f===f);
+ S.cd.forEach(d=>{d.g=S.add.graphics().setDepth(d.x+d.y);d.av=S.add.graphics().setDepth(d.x+d.s[0]+d.y+d.s[1]+.35);const p=iso(d.x+d.s[0],d.y+d.s[1]);d.av.setPosition(p.x,p.y+6);
+  d.t=S.add.text(p.x,p.y-58,'',{fontSize:'10px',color:'#fff',backgroundColor:'#0009',padding:{x:3,y:1}}).setOrigin(.5).setDepth(1000)});
+ S.me=S.add.graphics();S.cameras.main.startFollow(S.me,true,.1,.1);S.setZoom();S.cameras.main.fadeIn(250);S.refresh();$('fl').textContent='Lantai '+f}
+refresh(){if(!S.cd)return;S.cd.forEach(d=>{const mine=ST.my===d.l,tk=!!d.o;d.g.clear();
+  box(d.g,d.x,d.y,1.2,.8,14,mine?0x2f80ed:tk?0x8d99a6:0xc58b4c,mine?0x1d5fb8:0x6b7280,mine?0x174a91:0x4b5563);
+  box(d.g,d.x,d.y-.2,.5,.1,26,0x1f2937,0x111827,0x0b1220);
+  d.t.setText(tk?d.o:'').setVisible(tk&&!mine);d.av.setVisible(tk&&!mine)})}
+sitAt(l){const d=D.find(q=>q.l===l);if(!d)return;if(d.f!==ST.f){ST.f=d.f;S.build()}ST.sit=false;ST.tg=null;ST.busy=true;
+ S.tweens.add({targets:ST,x:d.x+d.s[0],y:d.y+d.s[1],duration:700,onComplete:()=>{ST.busy=false;ST.sit=true}})}
+go(){const f=ST.f===1?2:1,t=F[f].datang;ST.f=f;ST.x=t.x;ST.y=t.y;ST.tg=null;ST.sit=false;S.build()}
+update(time,dt){let vx=0,vy=0,c=S.cur,w=S.wasd;
+ if(c.up.isDown||w.W.isDown){vx--;vy--}if(c.down.isDown||w.S.isDown){vx++;vy++}
+ if(c.left.isDown||w.A.isDown){vx--;vy++}if(c.right.isDown||w.D.isDown){vx++;vy--}
+ if(ST.sit&&(vx||vy))standUp();
+ if(!ST.sit){if(!(vx||vy)&&ST.tg){const dx=ST.tg.x-ST.x,dy=ST.tg.y-ST.y,m=Math.hypot(dx,dy);if(m<.12){const n=ST.path&&ST.path.shift();ST.tg=n?{x:n[0],y:n[1]}:null}else{vx=dx/m;vy=dy/m}}else if(vx||vy){ST.tg=null;ST.path=[]}
+  const m=Math.hypot(vx,vy);ST.moving=false;
+  if(m>0&&!ST.busy){const sp=3.6*Math.min(dt,50)/1000/m,nx=ST.x+vx*sp,ny=ST.y+vy*sp;let mv=false;
+   if(okPos(nx,ST.y)){ST.x=nx;mv=true}if(okPos(ST.x,ny)){ST.y=ny;mv=true}ST.moving=mv;if(!mv){ST.tg=null;ST.path=[]}}}
+ const p=iso(ST.x,ST.y);S.me.setPosition(p.x,p.y).setDepth(ST.x+ST.y+.2);
+ drawAv(S.me,ST.cfg,time,ST.sit?'sit':ST.moving?'walk':'idle');
+ const dpt=ST.x+ST.y;S.walls.forEach(w=>w.g.setAlpha(w.dp>dpt&&Math.hypot(ST.x-w.cx,ST.y-w.cy)<5?.3:1));
+ if(time-S.lastD>150){S.lastD=time;S.cd.forEach(d=>{if(d.o&&ST.my!==d.l)drawAv(d.av,d.cfg||guest(d.o),time+hash(d.l)%7000,'sit')})}
+ hud()}}
+let near=null,nearSt=false;
+function hud(){const a=$('act'),it=$('it');near=null;let b=1.8;
+ const t=F[ST.f].tangga;nearSt=Math.hypot(ST.x-t.x,ST.y-t.y)<2.2&&!ST.sit;
+ if(!nearSt)S.cd.forEach(d=>{const m=Math.hypot(ST.x-d.x,ST.y-d.y);if(m<b){b=m;near=d}});
+ let txt='',btn='';
+ if(nearSt)btn=ST.f===1?'Naik ke lantai 2':'Turun ke lantai 1';
+ else if(!near)txt=ST.f===1&&ST.y>23.5?'Masuk ke gedung lewat pintu depan':'Dekati meja untuk memilih';
+ else if(near.l===ST.my)txt='Ini meja Anda ('+near.l+')';
+ else if(near.o)txt='Meja '+near.l+': '+near.o;
+ else if(ST.my)txt='Anda sudah memiliki meja ('+ST.my+')';
+ else btn='Reservasi '+near.l;
+ it.textContent=txt;it.style.display=txt?'inline-block':'none';a.style.display=btn?'block':'none';if(btn)a.textContent=btn}
+$('act').onclick=()=>{if(nearSt)S.go();else if(near)doRes(near.l)};
+function locate(){return new Promise((ok,no)=>{if(!navigator.geolocation)return no('Browser tidak mendukung lokasi.');
+ navigator.geolocation.getCurrentPosition(p=>ok(p.coords),()=>no('Lokasi tidak bisa dibaca. Aktifkan izin lokasi.'),{enableHighAccuracy:true,timeout:12000})})}
+async function doRes(l){$('act').disabled=true;
+ try{const c=await locate(),r=await call('reserve',{desk:l,lat:c.latitude,lng:c.longitude});
+  if(r.desks)applyData(r);
+  if(r.ok){S.sitAt(l);toast('Reservasi berhasil! Selamat bekerja.')}else toast(r.msg||'Reservasi gagal')}
+ catch(e){toast(typeof e==='string'?e:'Gagal terhubung ke server')}$('act').disabled=false}
+$('bc').onclick=async()=>{try{const r=await call('cancel');if(r.ok){standUp();applyData(r);toast('Reservasi dibatalkan')}else toast(r.msg)}catch(e){toast('Gagal terhubung ke server')}};
+function applyData(r){if(!r||!r.desks)return;D.forEach(d=>{const x=r.desks[d.l];d.o=x?x.n:'';d.cfg=x&&x.a||null});
+ const m=D.find(d=>d.o&&d.o===ST.name);ST.my=m?m.l:null;if(!ST.my)ST.sit=false;
+ $('bc').style.display=ST.my?'':'none';if(S)S.refresh();qlRender()}
+async function poll(){if(document.hidden||!S)return;try{applyData(await(await fetch(API)).json())}catch(e){}}
+function qlRender(){const q=$('ql');q.textContent='';D.forEach(d=>{const b=document.createElement('button');b.textContent='L'+d.f+' · '+d.l+(d.o?' · '+d.o:' · kosong');b.disabled=!!d.o||!!ST.my;b.onclick=()=>{$('mq').style.display='none';doRes(d.l)};q.appendChild(b)})}
+$('bq').onclick=()=>{qlRender();$('mq').style.display='flex'};$('qx').onclick=()=>$('mq').style.display='none';
+const OPT={skin:SK,hair:HR,shirt:SH};
+function kb(){const e=$('kb');e.textContent='';[['skin','Kulit'],['hair','Rambut'],['shirt','Baju']].forEach(([k,n])=>{const h=document.createElement('div');h.textContent=n;e.appendChild(h);const r=document.createElement('div');r.className='row';
+  OPT[k].forEach(c=>{const b=document.createElement('button');b.className='sw';b.style.background='#'+c.toString(16).padStart(6,'0');b.onclick=()=>{ST.cfg[k]=c;saveAv()};r.appendChild(b)});e.appendChild(r)});
+ const h=document.createElement('div');h.textContent='Gaya rambut';e.appendChild(h);const r=document.createElement('div');r.className='row';
+ ['Pendek','Panjang','Topi'].forEach((n,i)=>{const b=document.createElement('button');b.textContent=n;b.onclick=()=>{ST.cfg.style=i;saveAv()};r.appendChild(b)});e.appendChild(r)}
+let svT;function saveAv(){clearTimeout(svT);svT=setTimeout(()=>call('avatar',{avatar:ST.cfg}).catch(()=>{}),700)}
+$('bk').onclick=()=>{kb();$('mk').style.display='flex'};$('kx').onclick=()=>$('mk').style.display='none';
+async function login(){try{const r=await call('login');if(!r.ok){toast(r.msg||'Login gagal');return false}
+  ST.name=r.nama;if(r.avatar)ST.cfg=r.avatar;localStorage.setItem('sireja_tk',ST.tk);return true}catch(e){toast('Gagal terhubung ke server');return false}}
+async function start(){$('ml').style.display='none';$('nm').textContent=ST.name;
+ try{const j=await Promise.all([1,2].map(f=>fetch('maps/lantai'+f+'.json').then(r=>r.json())));parseMap(j[0],1);parseMap(j[1],2)}catch(e){toast('Peta gagal dimuat');return}
+ ST.x=F[1].spawn.x;ST.y=F[1].spawn.y;
+ try{const r=await(await fetch(API)).json();D.forEach(d=>{const x=r.desks[d.l];d.o=x?x.n:'';d.cfg=x&&x.a||null})}catch(e){}
+ const m=D.find(d=>d.o&&d.o===ST.name);ST.my=m?m.l:null;$('bc').style.display=ST.my?'':'none';
+ new Phaser.Game({type:Phaser.AUTO,parent:'g',backgroundColor:'#cfe8f7',scale:{mode:Phaser.Scale.RESIZE,width:innerWidth,height:innerHeight},scene:Main});
+ setInterval(poll,30000);document.addEventListener('visibilitychange',poll)}
+$('go').onclick=async()=>{ST.tk=$('tk').value.trim();if(!ST.tk)return;$('go').disabled=true;if(await login())start();$('go').disabled=false};
+(async()=>{ST.tk=localStorage.getItem('sireja_tk')||'';if(ST.tk&&await login())start()})();
+</script></body></html>
