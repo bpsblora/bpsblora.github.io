@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>Editor dekorasi · SIREJA</title>
+    <link rel="stylesheet" href="css/admin.css" />
+  </head>
+  <body>
+    <header>
+      <div>
+        <a href="index.html">← Kantor SIREJA</a>
+        <h1>Editor dekorasi</h1>
+      </div>
+      <label
+        >Lantai
+        <select id="floor">
+          <option value="1">1</option>
+          <option value="2">2</option>
+        </select></label
+      >
+    </header>
+    <main>
+      <aside>
+        <h2>Furnitur</h2>
+        <label for="catalog">Jenis dekorasi</label
+        ><select id="catalog"></select>
+        <div class="preview">
+          <img id="sample" width="100" height="96" alt="" />
+        </div>
+        <button id="add">Tambahkan ke denah</button>
+        <hr />
+        <label for="items">Objek pada lantai ini</label
+        ><select id="items"></select>
+        <fieldset id="properties">
+          <legend>Penempatan</legend>
+          <label for="angle">Orientasi objek</label
+          ><select id="angle"></select>
+          <div class="coords">
+            <label>X <input type="number" id="x" step="any" /></label
+            ><label>Y <input type="number" id="y" step="any" /></label>
+          </div>
+          <button id="remove">Hapus objek</button>
+        </fieldset>
+        <button id="undo" disabled>Urungkan perubahan</button>
+      </aside>
+      <section aria-label="Denah dekorasi">
+        <div class="map">
+          <svg id="scene" aria-label="Denah isometrik" role="img"></svg>
+        </div>
+        <p>
+          Seret furnitur untuk memindahkannya, atau isi koordinat dalam satuan
+          petak.
+        </p>
+      </section>
+    </main>
+    <footer>
+      <div>
+        <strong id="status" role="status">Memuat peta…</strong
+        ><small
+          >Simpan untuk kantor di browser ini. Ekspor JSON untuk menerapkan peta
+          pada situs bersama.</small
+        >
+      </div>
+      <button id="export">Ekspor JSON</button
+      ><button class="primary" id="save">Simpan dekorasi</button>
+    </footer>
+    <script type="module" src="js/admin.js"></script>
+  </body>
+</html>

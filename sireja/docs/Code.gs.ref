@@ -1,0 +1,54 @@
+// SIREJA backend – Google Apps Script (script ini harus terikat ke Google Sheet: Extensions > Apps Script)
+// Sheet: pegawai (token,nama,avatar) | meja (id,lantai,ruang,aktif) | reservasi (tanggal,jam,meja,nama,status)
+// "Reset harian" = reservasi hanya dihitung bila tanggal == hari ini; baris lama tetap jadi riwayat.
+const CFG = {KLAT:-6.96898137292453, KLNG:111.42490437746775, RADIUS_M:75, JAM_MULAI:7, JAM_AKHIR:13, TZ:'Asia/Jakarta'};
+const rg = (p,a,b)=>{const r=[];for(let i=a;i<=b;i++)r.push(p+i);return r};
+const now = f=>Utilities.formatDate(new Date(),CFG.TZ,f);
+const sh = n=>SpreadsheetApp.getActive().getSheetByName(n);
+const out = o=>ContentService.createTextOutput(JSON.stringify(o)).setMimeType(ContentService.MimeType.JSON);
+const rows = n=>{const s=sh(n),l=s.getLastRow();return l>1?s.getRange(2,1,l-1,s.getLastColumn()).getValues():[]};
+const parse = a=>{try{return a?JSON.parse(a):null}catch(e){return null}};
+
+function setup(){ // jalankan SEKALI dari editor
+  const ss=SpreadsheetApp.getActive();
+  const mk=(n,h)=>{const s=ss.getSheetByName(n)||ss.insertSheet(n);if(!s.getLastRow())s.appendRow(h);s.setFrozenRows(1);return s};
+  mk('pegawai',['token','nama','avatar']);
+  const m=mk('meja',['id','lantai','ruang','aktif']);
+  mk('reservasi',['tanggal','jam','meja','nama','status']).getRange('A:B').setNumberFormat('@');
+  if(m.getLastRow()<2){const r=[],add=(ids,l,rm)=>ids.forEach(i=>r.push([i,l,rm,true]));
+    add(['pelayanan','pengaduan'],1,'PST');add(rg('ipds-',1,5),1,'IPDS');add(rg('pengolahan-',1,9),1,'Pengolahan');
+    add(['teknis-1','teknis-3','teknis-4','teknis-5','teknis-6','teknis-8'].concat(rg('teknis-',9,24)),2,'Teknis');add(rg('tu-',1,7),2,'Tata Usaha');
+    m.getRange(2,1,r.length,4).setValues(r)}
+}
+function aktifHariIni(){const t=now('yyyy-MM-dd');
+  return rows('reservasi').map((r,i)=>({i:i+2,t:String(r[0]),m:String(r[2]),n:String(r[3]),s:r[4]})).filter(x=>x.t===t&&x.s==='aktif')}
+function cari(token){const k=String(token||'').trim().toLowerCase();if(!k)return null;const r=rows('pegawai');
+  for(let i=0;i<r.length;i++)if(String(r[i][0]).trim().toLowerCase()===k)return{row:i+2,nama:String(r[i][1]),av:parse(r[i][2])};return null}
+function daftar(){const av={};rows('pegawai').forEach(r=>av[r[1]]=parse(r[2]));const d={};
+  aktifHariIni().forEach(x=>d[x.m]={n:x.n,a:av[x.n]||null});return{ok:true,tgl:now('yyyy-MM-dd'),desks:d}}
+function jarak(a,b){const R=6371e3,r=Math.PI/180,x=(CFG.KLAT-a)*r,y=(CFG.KLNG-b)*r,
+  h=Math.sin(x/2)**2+Math.cos(a*r)*Math.cos(CFG.KLAT*r)*Math.sin(y/2)**2;return 2*R*Math.asin(Math.sqrt(h))}
+function locked(fn){const l=LockService.getScriptLock();l.waitLock(15000);try{return fn()}finally{l.releaseLock()}}
+
+const ACT={
+  login(r){const p=cari(r.token);if(!p)return{ok:false,msg:'Token tidak ditemukan'};
+    const a=aktifHariIni().find(x=>x.n===p.nama);return{ok:true,nama:p.nama,avatar:p.av,my:a?a.m:null}},
+  reserve(r){const p=cari(r.token);if(!p)return{ok:false,msg:'Token tidak ditemukan'};
+    const j=+now('H');if(j<CFG.JAM_MULAI||j>=CFG.JAM_AKHIR)return{ok:false,msg:'Reservasi hanya pukul '+CFG.JAM_MULAI+':00–'+CFG.JAM_AKHIR+':00 WIB'};
+    const lat=parseFloat(r.lat),lng=parseFloat(r.lng);if(isNaN(lat)||isNaN(lng))return{ok:false,msg:'Lokasi tidak valid'};
+    const d=jarak(lat,lng);if(d>CFG.RADIUS_M)return{ok:false,msg:'Anda di luar jangkauan kantor ('+d.toFixed(0)+' m)'};
+    return locked(()=>{
+      if(!rows('meja').some(x=>String(x[0])===String(r.desk)&&String(x[3]).toUpperCase()==='TRUE'))return{ok:false,msg:'Meja tidak tersedia'};
+      const a=aktifHariIni();
+      if(a.some(x=>x.n===p.nama))return{ok:false,msg:'Reservasi ditolak. '+p.nama+' sudah memiliki meja.'};
+      if(a.some(x=>x.m===r.desk))return{ok:false,msg:'Meja sudah diambil orang lain',desks:daftar().desks};
+      sh('reservasi').appendRow([now('yyyy-MM-dd'),now('HH:mm:ss'),r.desk,p.nama,'aktif']);return daftar()})},
+  cancel(r){const p=cari(r.token);if(!p)return{ok:false,msg:'Token tidak ditemukan'};
+    return locked(()=>{const a=aktifHariIni().find(x=>x.n===p.nama);if(!a)return{ok:false,msg:'Tidak ada reservasi hari ini'};
+      sh('reservasi').getRange(a.i,5).setValue('batal');return daftar()})},
+  avatar(r){const p=cari(r.token);if(!p)return{ok:false,msg:'Token tidak ditemukan'};const s=JSON.stringify(r.avatar||{});
+    if(s.length>400)return{ok:false,msg:'Data avatar terlalu besar'};sh('pegawai').getRange(p.row,3).setValue(s);return{ok:true}}
+};
+function doGet(){return out(daftar())}
+function doPost(e){try{const r=JSON.parse(e.postData.contents),f=ACT[r.a];return out(f?f(r):{ok:false,msg:'Aksi tidak dikenal'})}
+  catch(x){return out({ok:false,msg:String(x)})}}

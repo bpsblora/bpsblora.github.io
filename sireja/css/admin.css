@@ -1,0 +1,182 @@
+* {
+  box-sizing: border-box;
+}
+body {
+  margin: 0;
+  background: #eef2eb;
+  color: #203b32;
+  font:
+    16px/1.45 system-ui,
+    sans-serif;
+}
+header,
+main,
+footer {
+  max-width: 1380px;
+  margin: auto;
+  padding: 20px clamp(16px, 4vw, 60px);
+}
+header,
+footer {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+}
+header {
+  justify-content: space-between;
+}
+a {
+  color: #32664f;
+}
+h1,
+h2,
+p {
+  margin: 0;
+}
+h1 {
+  font-size: clamp(26px, 4vw, 42px);
+  letter-spacing: -0.045em;
+}
+h2 {
+  font-size: 21px;
+}
+main {
+  display: grid;
+  grid-template-columns: minmax(200px, 252px) 1fr;
+  gap: 16px;
+  padding-top: 0;
+}
+aside,
+.map {
+  border: 1px solid #becbbf;
+  border-radius: 16px;
+  background: #fff;
+}
+aside {
+  display: grid;
+  align-content: start;
+  gap: 9px;
+  padding: 18px;
+}
+hr {
+  width: 100%;
+  border: 0;
+  border-top: 1px solid #dde4dc;
+}
+fieldset {
+  padding: 0;
+  border: 0;
+  display: grid;
+  gap: 8px;
+  margin: 8px 0 0;
+}
+legend {
+  font-weight: 700;
+  margin-bottom: 8px;
+}
+input,
+select,
+button {
+  font: inherit;
+  color: inherit;
+  min-height: 44px;
+  border-radius: 8px;
+  border: 1px solid #99aa9f;
+  background: white;
+  padding: 6px 10px;
+  max-width: 100%;
+}
+button {
+  cursor: pointer;
+  font-weight: 600;
+}
+button:hover {
+  background: #e8efe8;
+}
+button:disabled {
+  opacity: 0.45;
+}
+.primary {
+  background: #255e49;
+  color: white;
+}
+.primary:hover {
+  background: #174733;
+}
+.coords {
+  display: flex;
+  gap: 8px;
+}
+.coords label,
+input {
+  min-width: 0;
+  width: 100%;
+}
+.map {
+  background: #e0e9df;
+  overflow: hidden;
+}
+svg {
+  display: block;
+  width: 100%;
+  height: clamp(330px, 60vh, 720px);
+  touch-action: none;
+  user-select: none;
+}
+.map [data-id] {
+  cursor: grab;
+}
+section p,
+small {
+  font-size: 0.88rem;
+  color: #475d50;
+}
+section p {
+  padding: 9px;
+}
+footer {
+  padding-top: 0;
+  flex-wrap: wrap;
+}
+footer div {
+  flex: 1 1 250px;
+}
+small {
+  display: block;
+}
+:focus-visible {
+  outline: 3px solid #c27b25;
+  outline-offset: 2px;
+}
+@media (max-width: 720px) {
+  main {
+    display: flex;
+    flex-direction: column;
+  }
+  aside {
+    grid-template-columns: 1fr 1fr;
+  }
+  aside h2,
+  aside hr,
+  aside fieldset {
+    grid-column: 1/-1;
+  }
+  .map svg {
+    height: 46vh;
+  }
+  header {
+    padding-block: 12px;
+  }
+}
+
+.preview {
+  background: #edf2e9;
+  border-radius: 10px;
+  text-align: center;
+}
+.preview img {
+  object-fit: contain;
+  display: block;
+  margin: auto;
+  padding: 8px;
+}

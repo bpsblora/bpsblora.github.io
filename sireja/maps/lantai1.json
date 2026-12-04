@@ -253,12 +253,8 @@
        "y": -672.0
       },
       {
-       "x": 416.0,
-       "y": -672.0
-      },
-      {
-       "x": 416.0,
-       "y": -32.0
+       "x": 24,
+       "y": -672
       }
      ],
      "properties": [
@@ -652,6 +648,38 @@
        "value": "dalam"
       }
      ]
+    },
+    {
+     "id": 77,
+     "name": "dinding",
+     "type": "dinding",
+     "x": 480.0,
+     "y": 768.0,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "polyline": [
+      {
+       "x": 88,
+       "y": -672
+      },
+      {
+       "x": 416.0,
+       "y": -672.0
+      },
+      {
+       "x": 416.0,
+       "y": -32.0
+      }
+     ],
+     "properties": [
+      {
+       "name": "tipe",
+       "type": "string",
+       "value": "luar"
+      }
+     ]
     }
    ],
    "opacity": 1,
@@ -850,6 +878,27 @@
       },
       {
        "x": -48.0,
+       "y": 0.0
+      }
+     ]
+    },
+    {
+     "id": 78,
+     "name": "Keluar",
+     "type": "pintu",
+     "x": 568,
+     "y": 96,
+     "width": 0,
+     "height": 0,
+     "rotation": 0,
+     "visible": true,
+     "polyline": [
+      {
+       "x": 0.0,
+       "y": 0.0
+      },
+      {
+       "x": -64.0,
        "y": 0.0
       }
      ]
@@ -1953,7 +2002,7 @@
   }
  ],
  "nextlayerid": 11,
- "nextobjectid": 77,
+ "nextobjectid": 79,
  "orientation": "isometric",
  "renderorder": "right-down",
  "tiledversion": "1.10.2",
