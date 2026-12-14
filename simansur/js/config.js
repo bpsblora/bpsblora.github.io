@@ -10,7 +10,7 @@ const SIMANSUR_CONFIG = {
   INSTANSI: 'BPS Kabupaten Blora',
 
   // Tempel URL Web App Google Apps Script (/exec) hasil Deploy Anda di sini:
-  DEFAULT_GAS_URL: 'https://script.google.com/macros/s/AKfycbxM8dlhRRPmeQElJyshNMyjiZhjFKIrCU4KjUQ2SWCxVkFKbT0QzpmSe1MzIy015sgB/exec',
+  DEFAULT_GAS_URL: 'https://script.google.com/macros/s/GANTI_DENGAN_DEPLOYMENT_ID_ANDA/exec',
 
   STORAGE_KEYS: {
     GAS_URL: 'simansur_3316_gas_url',
@@ -22,21 +22,6 @@ const SIMANSUR_CONFIG = {
   ITEMS_PER_PAGE: 15,
   MAX_UPLOAD_BYTES: 10 * 1024 * 1024, // 10 MB
 
-  BULAN_NAMES: {
-    '01': 'Januari',
-    '02': 'Februari',
-    '03': 'Maret',
-    '04': 'April',
-    '05': 'Mei',
-    '06': 'Juni',
-    '07': 'Juli',
-    '08': 'Agustus',
-    '09': 'September',
-    '10': 'Oktober',
-    '11': 'November',
-    '12': 'Desember'
-  },
-
   VIEW_META: {
     dashboard: {
       title: 'Dashboard & Statistik',
@@ -44,17 +29,30 @@ const SIMANSUR_CONFIG = {
     },
     generator: {
       title: 'Ambil Nomor Surat',
-      subtitle: 'Penerbitan nomor satuan, bulk/batch mitra, dan sisipan backdate bertitik'
+      subtitle: 'Pilih kelompok naskah di bawah, tentukan sub-jenis surat, dan kunci nomor secara otomatis'
     },
     agenda: {
       title: 'Buku Agenda & Arsip',
-      subtitle: 'Pencarian nomor surat, unggah dokumen arsip, dan ekspor laporan'
+      subtitle: 'Pencarian nomor surat, unggah dokumen arsip PDF/DOCX, dan ekspor laporan'
     },
     kamus: {
       title: 'Kamus Klasifikasi (Gabfas)',
-      subtitle: 'Hierarki kode klasifikasi arsip Fasilitatif & Substantif BPS'
+      subtitle: 'Hierarki pohon kode klasifikasi arsip Fasilitatif & Substantif BPS'
     }
   },
+
+  DEFAULT_KATEGORI: [
+    { id_kategori: 'KAT-01', kelompok: 'PPK', sub_jenis: 'SPK Mitra Rutin', kode_subjenis: 'SPK.R', pola_format: 'B-{NO4}{SISIPAN}/3316-SPK.R/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-02', kelompok: 'PPK', sub_jenis: 'SPK Mitra Non Rutin', kode_subjenis: 'SPK.NR', pola_format: 'B-{NO4}{SISIPAN}/3316-SPK.NR/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-03', kelompok: 'PPK', sub_jenis: 'BAST Mitra Rutin', kode_subjenis: 'BAST.R', pola_format: 'B-{NO4}{SISIPAN}/3316-BAST.R/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-04', kelompok: 'PPK', sub_jenis: 'BAST Mitra Non Rutin', kode_subjenis: 'BAST.NR', pola_format: 'B-{NO4}{SISIPAN}/3316-BAST.NR/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-05', kelompok: 'PPK', sub_jenis: 'Pengadaan Barang', kode_subjenis: 'PB', pola_format: 'B-{NO4}{SISIPAN}/3316-PB/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-06', kelompok: 'PPK', sub_jenis: 'Pengadaan Jasa', kode_subjenis: 'PJ', pola_format: 'B-{NO4}{SISIPAN}/3316-PJ/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-07', kelompok: 'Naskah Dinas', sub_jenis: 'SK Tim', kode_subjenis: 'SK_TIM', pola_format: 'Nomor {NO3}{SISIPAN} Tahun {TAHUN}', digit_urut: 3, butuh_gabfas: false },
+    { id_kategori: 'KAT-08', kelompok: 'Naskah Dinas', sub_jenis: 'SK KPA', kode_subjenis: 'SK_KPA', pola_format: '{NO3}{SISIPAN}/KPA/{BLN2}/{TAHUN}', digit_urut: 3, butuh_gabfas: false },
+    { id_kategori: 'KAT-09', kelompok: 'Surat Tim', sub_jenis: 'Kegiatan Tim', kode_subjenis: 'KEG_TIM', pola_format: 'B-{NO4}{SISIPAN}/{UNIT}/{GABFAS}/{BLN2}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-10', kelompok: 'Surat Tim', sub_jenis: 'Form Permintaan', kode_subjenis: 'FP_TIM', pola_format: 'B-{NO4}{SISIPAN}/{UNIT}/{GABFAS}/{BLN2}/{TAHUN}', digit_urut: 4, butuh_gabfas: true }
+  ],
 
   getGasUrl: function () {
     const saved = localStorage.getItem(this.STORAGE_KEYS.GAS_URL);
@@ -75,6 +73,10 @@ const SIMANSUR_CONFIG = {
 
   isGasConfigured: function () {
     const url = this.getGasUrl();
-    return Boolean(url && url.startsWith('https://script.google.com/') && !url.includes('GANTI_DENGAN_DEPLOYMENT_ID_ANDA'));
+    return Boolean(
+      url &&
+      url.startsWith('https://script.google.com/') &&
+      !url.includes('GANTI_DENGAN_DEPLOYMENT_ID_ANDA')
+    );
   }
 };

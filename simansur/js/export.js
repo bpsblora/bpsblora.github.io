@@ -5,9 +5,6 @@
  */
 
 const SimansurExporter = {
-  /**
-   * Ekspor daftar surat ke file Excel (.xlsx) menggunakan SheetJS
-   */
   exportToExcel: function (logs, meta = {}) {
     if (!Array.isArray(logs) || logs.length === 0) {
       Swal.fire('Data Kosong', 'Tidak ada data buku agenda pada filter saat ini untuk diekspor.', 'info');
@@ -17,7 +14,6 @@ const SimansurExporter = {
     const tahunLabel = meta.tahun || 'Semua_Tahun';
     const stamp = this.getFileTimestamp();
 
-    // Sheet 1: Buku Agenda Detail
     const agendaRows = logs.map((item, idx) => ({
       'No': idx + 1,
       'Nomor Surat': item.nomor_surat_lengkap || '',
@@ -41,27 +37,12 @@ const SimansurExporter = {
 
     const wsAgenda = XLSX.utils.json_to_sheet(agendaRows);
     wsAgenda['!cols'] = [
-      { wch: 5 },  // No
-      { wch: 34 }, // Nomor Surat
-      { wch: 8 },  // Tahun
-      { wch: 15 }, // Kelompok
-      { wch: 22 }, // Sub-Jenis
-      { wch: 14 }, // Tanggal
-      { wch: 18 }, // Sisipan
-      { wch: 10 }, // Kode Tim
-      { wch: 22 }, // Nama Tim
-      { wch: 10 }, // Kode Unit
-      { wch: 14 }, // Klasifikasi
-      { wch: 42 }, // Perihal
-      { wch: 28 }, // Penerima
-      { wch: 25 }, // Catatan
-      { wch: 15 }, // Status Arsip
-      { wch: 38 }, // Link Arsip
-      { wch: 26 }, // Dibuat Oleh
-      { wch: 20 }  // Waktu Input
+      { wch: 5 }, { wch: 34 }, { wch: 8 }, { wch: 15 }, { wch: 22 },
+      { wch: 14 }, { wch: 18 }, { wch: 10 }, { wch: 22 }, { wch: 10 },
+      { wch: 14 }, { wch: 42 }, { wch: 28 }, { wch: 25 }, { wch: 15 },
+      { wch: 38 }, { wch: 26 }, { wch: 20 }
     ];
 
-    // Sheet 2: Rekapitulasi per Tim
     const recapMap = {};
     logs.forEach((item) => {
       const key = `${item.kode_tim} - ${item.nama_tim}`;
@@ -86,15 +67,8 @@ const SimansurExporter = {
       }
     });
 
-    const recapRows = Object.values(recapMap);
-    const wsRecap = XLSX.utils.json_to_sheet(recapRows);
-    wsRecap['!cols'] = [
-      { wch: 30 },
-      { wch: 18 },
-      { wch: 18 },
-      { wch: 16 },
-      { wch: 18 }
-    ];
+    const wsRecap = XLSX.utils.json_to_sheet(Object.values(recapMap));
+    wsRecap['!cols'] = [{ wch: 30 }, { wch: 18 }, { wch: 18 }, { wch: 16 }, { wch: 18 }];
 
     const wb = XLSX.utils.book_new();
     XLSX.utils.book_append_sheet(wb, wsAgenda, 'Buku_Agenda_Surat');
@@ -103,9 +77,6 @@ const SimansurExporter = {
     XLSX.writeFile(wb, `SIMANSUR_3316_Buku_Agenda_${tahunLabel}_${stamp}.xlsx`);
   },
 
-  /**
-   * Ekspor daftar surat ke dokumen PDF resmi (Landscape A4) menggunakan jsPDF AutoTable
-   */
   exportToPdf: function (logs, meta = {}) {
     if (!Array.isArray(logs) || logs.length === 0) {
       Swal.fire('Data Kosong', 'Tidak ada data buku agenda pada filter saat ini untuk diekspor.', 'info');
@@ -113,17 +84,12 @@ const SimansurExporter = {
     }
 
     const { jsPDF } = window.jspdf;
-    const doc = new jsPDF({
-      orientation: 'landscape',
-      unit: 'mm',
-      format: 'a4'
-    });
+    const doc = new jsPDF({ orientation: 'landscape', unit: 'mm', format: 'a4' });
 
     const tahunLabel = meta.tahun || 'Semua Tahun';
     const filterInfo = meta.filterSummary || 'Semua Tim & Kategori';
     const printDate = new Date().toLocaleString('id-ID');
 
-    // Kop Header Dokumen
     doc.setFont('helvetica', 'bold');
     doc.setFontSize(13);
     doc.setTextColor(15, 44, 89);
@@ -183,9 +149,7 @@ const SimansurExporter = {
         5: { cellWidth: 93 },
         6: { cellWidth: 24, halign: 'center' }
       },
-      alternateRowStyles: {
-        fillColor: [248, 250, 252]
-      },
+      alternateRowStyles: { fillColor: [248, 250, 252] },
       didDrawPage: function (data) {
         const pageCount = doc.internal.getNumberOfPages();
         doc.setFontSize(7.5);

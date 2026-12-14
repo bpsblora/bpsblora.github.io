@@ -1,7 +1,12 @@
 /**
  * ============================================================================
- * SIMANSUR 3316 - MODUL TREE VIEW KAMUS KLASIFIKASI ARSIP (GABFAS)
- * Mendukung Collapsible/Expandable Hierarki 3 Level & Live Search
+ * SIMANSUR 3316 - MODUL TREE VIEW KAMUS KLASIFIKASI ARSIP (MULTI-LEVEL)
+ * Hierarki:
+ *   Level 1: Fasilitatif / Substantif
+ *   Level 2: Rumpun (mis. KU - PELAKSANA ANGGARAN)
+ *   Level 3: Seri Ratusan (mis. KU.000, KU.100, KU.200) -> Collapsible/Expandable
+ *   Level 4: Sub-Seri Puluhan / Induk Titik (mis. KU.140, KP.630) -> Collapsible jika punya anak
+ *   Level 5: Rincian Leaf (mis. KU.010, KU.110, KU.141, KP.630.a)
  * ============================================================================
  */
 
@@ -20,56 +25,181 @@ class KamusTreeManager {
   }
 
   /**
-   * Membangun struktur pohon:
-   * Level 1: kategori_utama (Fasilitatif / Substantif)
-   * Level 2: rumpun_kode (mis. KU - PELAKSANA ANGGARAN)
-   * Level 3: item kode_gabfas + keterangan_fas
+   * Mengekstrak bagian numerik dari kode_belakang (mis. "140" -> 140, "521.a" -> 521, "0" -> 0)
    */
-  buildHierarchy(keyword = '') {
-    const q = String(keyword || '').trim().toLowerCase();
-    const tree = {};
+  parseCodeParts(item) {
+    const rawBack = String(item.kode_belakang || '').trim();
+    const dotSplit = rawBack.split('.');
+    const numStr = dotSplit[0].replace(/[^0-9]/g, '');
+    const baseNum = numStr.length > 0 ? parseInt(numStr, 10) : 0;
+    const hasLetterSuffix = dotSplit.length > 1;
+    const hundredGroup = Math.floor(baseNum / 100) * 100;
+    const isHundredHeader = !hasLetterSuffix && (baseNum % 100 === 0);
+    const tenGroup = Math.floor(baseNum / 10) * 10;
+    const isTenHeader = !hasLetterSuffix && !isHundredHeader && (baseNum % 10 === 0);
 
-    for (let i = 0; i < this.kamusList.length; i++) {
-      const item = this.kamusList[i];
-      const kat = item.kategori_utama || 'Fasilitatif';
-      const rumpun = item.rumpun_kode || 'LAINNYA';
-      const kode = item.kode_gabfas || '';
-      const ket = item.keterangan_fas || '';
-
-      if (q) {
-        const match =
-          kode.toLowerCase().includes(q) ||
-          ket.toLowerCase().includes(q) ||
-          rumpun.toLowerCase().includes(q) ||
-          kat.toLowerCase().includes(q);
-        if (!match) continue;
-      }
-
-      if (!tree[kat]) {
-        tree[kat] = {
-          name: kat,
-          totalItems: 0,
-          rumpunMap: {}
-        };
-      }
-      if (!tree[kat].rumpunMap[rumpun]) {
-        tree[kat].rumpunMap[rumpun] = {
-          name: rumpun,
-          items: []
-        };
-      }
-
-      tree[kat].rumpunMap[rumpun].items.push(item);
-      tree[kat].totalItems += 1;
-    }
-
-    return tree;
+    return {
+      rawBack,
+      baseNum,
+      hasLetterSuffix,
+      hundredGroup,
+      isHundredHeader,
+      tenGroup,
+      isTenHeader
+    };
   }
 
   /**
-   * Merender Tree View ke dalam elemen kontainer target
-   * @param {HTMLElement} containerEl
-   * @param {Object} options { keyword, mode: 'PAGE' | 'MODAL', forceExpand: boolean | null }
+   * Membangun pohon hierarki 5-level yang mendukung pencarian menyeluruh
+   */
+  buildHierarchy(keyword = '') {
+    const q = String(keyword || '').trim().toLowerCase();
+
+    // Kelompokkan semua item per Rumpun terlebih dahulu agar struktur ratusan & puluhan tetap utuh saat difilter
+    const groupedByKatRumpun = {};
+
+    this.kamusList.forEach((item) => {
+      const kat = item.kategori_utama || 'Fasilitatif';
+      const rumpun = item.rumpun_kode || 'LAINNYA';
+      if (!groupedByKatRumpun[kat]) groupedByKatRumpun[kat] = {};
+      if (!groupedByKatRumpun[kat][rumpun]) groupedByKatRumpun[kat][rumpun] = [];
+      groupedByKatRumpun[kat][rumpun].push(item);
+    });
+
+    const resultTree = {};
+
+    Object.keys(groupedByKatRumpun).forEach((kat) => {
+      Object.keys(groupedByKatRumpun[kat]).forEach((rumpun) => {
+        const items = groupedByKatRumpun[kat][rumpun];
+        const seriesMap = {};
+        const seriesOrder = [];
+
+        // Langkah 1: Kelompokkan ke Seri Ratusan (0, 100, 200, ..., 1000)
+        items.forEach((item) => {
+          const parts = this.parseCodeParts(item);
+          const sKey = String(parts.hundredGroup);
+          if (!seriesMap[sKey]) {
+            seriesMap[sKey] = {
+              hundredGroup: parts.hundredGroup,
+              headerItem: null,
+              allChildren: []
+            };
+            seriesOrder.push(sKey);
+          }
+
+          if (parts.isHundredHeader && !seriesMap[sKey].headerItem) {
+            seriesMap[sKey].headerItem = item;
+          } else {
+            seriesMap[sKey].allChildren.push({ item, parts });
+          }
+        });
+
+        // Langkah 2: Di dalam setiap Seri Ratusan, kelompokkan Sub-Seri Puluhan jika punya turunan satuan/huruf
+        const validSeriesList = [];
+
+        seriesOrder.forEach((sKey) => {
+          const sNode = seriesMap[sKey];
+          const headerMatch = sNode.headerItem ? this.itemMatchesQuery(sNode.headerItem, rumpun, kat, q) : false;
+
+          // Bangun sub-grup puluhan/induk untuk anak-anak di dalam seri ratusan ini
+          const subGroups = [];
+          const tenMap = {};
+
+          sNode.allChildren.forEach(({ item, parts }) => {
+            // Jika merupakan kode puluhan (mis. KU.140, KP.630)
+            if (parts.isTenHeader) {
+              const tKey = String(parts.baseNum);
+              if (!tenMap[tKey]) {
+                tenMap[tKey] = {
+                  headerItem: item,
+                  leaves: []
+                };
+                subGroups.push(tenMap[tKey]);
+              } else if (!tenMap[tKey].headerItem) {
+                tenMap[tKey].headerItem = item;
+              } else {
+                tenMap[tKey].leaves.push(item);
+              }
+            } else {
+              // Anak langsung dari ratusan (mis. KU.010, KU.110) ATAU turunan dari puluhan (mis. KU.141, KP.630.a)
+              const parentTenKey = String(parts.tenGroup);
+              if (tenMap[parentTenKey]) {
+                tenMap[parentTenKey].leaves.push(item);
+              } else {
+                // Berdiri sejajar di bawah seri ratusan (mis. KU.010, KU.110)
+                subGroups.push({
+                  headerItem: item,
+                  leaves: []
+                });
+              }
+            }
+          });
+
+          // Filter berdasarkan query pencarian
+          const filteredSubGroups = [];
+          let matchedItemCount = 0;
+
+          subGroups.forEach((sg) => {
+            const sgHeaderMatch = this.itemMatchesQuery(sg.headerItem, rumpun, kat, q);
+            const matchedLeaves = sg.leaves.filter((lf) =>
+              !q || headerMatch || sgHeaderMatch || this.itemMatchesQuery(lf, rumpun, kat, q)
+            );
+
+            if (!q || headerMatch || sgHeaderMatch || matchedLeaves.length > 0) {
+              filteredSubGroups.push({
+                headerItem: sg.headerItem,
+                leaves: matchedLeaves
+              });
+              matchedItemCount += 1 + matchedLeaves.length;
+            }
+          });
+
+          if (!q || headerMatch || filteredSubGroups.length > 0) {
+            if (sNode.headerItem) matchedItemCount += 1;
+            validSeriesList.push({
+              seriesKey: sKey,
+              hundredGroup: sNode.hundredGroup,
+              headerItem: sNode.headerItem,
+              subGroups: filteredSubGroups,
+              totalCount: matchedItemCount
+            });
+          }
+        });
+
+        if (validSeriesList.length > 0) {
+          if (!resultTree[kat]) {
+            resultTree[kat] = {
+              name: kat,
+              totalItems: 0,
+              rumpunMap: {}
+            };
+          }
+          const rumpunTotal = validSeriesList.reduce((acc, s) => acc + s.totalCount, 0);
+          resultTree[kat].rumpunMap[rumpun] = {
+            name: rumpun,
+            totalItems: rumpunTotal,
+            seriesList: validSeriesList
+          };
+          resultTree[kat].totalItems += rumpunTotal;
+        }
+      });
+    });
+
+    return resultTree;
+  }
+
+  itemMatchesQuery(item, rumpun, kat, q) {
+    if (!q) return true;
+    return (
+      String(item.kode_gabfas || '').toLowerCase().includes(q) ||
+      String(item.keterangan_fas || '').toLowerCase().includes(q) ||
+      String(rumpun || '').toLowerCase().includes(q) ||
+      String(kat || '').toLowerCase().includes(q)
+    );
+  }
+
+  /**
+   * Merender Tree View Multi-Level ke kontainer HTML
    */
   render(containerEl, options = {}) {
     if (!containerEl) return;
@@ -87,15 +217,13 @@ class KamusTreeManager {
         <div class="text-center py-5 text-muted">
           <i class="bi bi-search fs-2 d-block mb-2 opacity-50"></i>
           <div class="fw-semibold">Kode klasifikasi tidak ditemukan</div>
-          <div class="extra-small">Coba kata kunci lain seperti <code>VS.300</code>, <code>Honor</code>, atau <code>Pengadaan</code>.</div>
+          <div class="extra-small">Coba kata kunci lain seperti <code>KU.010</code>, <code>VS.300</code>, <code>Honor</code>, atau <code>Pengadaan</code>.</div>
         </div>
       `;
       return;
     }
 
-    // Urutkan Fasilitatif lebih dulu lalu Substantif
     rootKeys.sort((a, b) => a.localeCompare(b));
-
     let html = '';
 
     rootKeys.forEach((rootName, rIdx) => {
@@ -136,43 +264,108 @@ class KamusTreeManager {
                 <i class="bi bi-folder2-open text-primary me-2"></i>
                 <span>${this.highlightText(rumpunName, keyword)}</span>
               </div>
-              <span class="badge bg-light text-secondary border">${rumpunNode.items.length}</span>
+              <span class="badge bg-light text-secondary border">${rumpunNode.totalItems} kode</span>
             </div>
-            <div id="${rumpunCollapseId}" class="tree-leaf-list ${isRumpunOpen ? '' : 'd-none'}">
+            <div id="${rumpunCollapseId}" class="tree-series-container ${isRumpunOpen ? '' : 'd-none'}">
         `;
 
-        rumpunNode.items.forEach((leaf) => {
-          const belakang = String(leaf.kode_belakang || '');
-          const isInduk = belakang === '0' || belakang.endsWith('00');
-          const indentClass = isInduk ? 'fw-semibold' : 'ps-3';
+        // Render Level 3: Seri Ratusan (mis. KU.000, KU.100, KU.200)
+        rumpunNode.seriesList.forEach((sNode, sIdx) => {
+          const seriesCollapseId = `treeSeries_${mode}_${rIdx}_${mIdx}_${sIdx}`;
+          const hasChildren = sNode.subGroups.length > 0;
+          const isSeriesOpen = forceExpand !== null ? forceExpand : isSearching;
 
-          const actionBtnHtml = mode === 'MODAL'
-            ? `<button type="button" class="btn btn-bps-primary btn-sm py-0 px-2 extra-small btn-pick-gabfas"
-                 data-kode="${this.escapeAttr(leaf.kode_gabfas)}"
-                 data-ket="${this.escapeAttr(leaf.keterangan_fas)}">
-                 <i class="bi bi-check2 me-1"></i>Pilih
-               </button>`
-            : `<div class="d-flex gap-1 flex-shrink-0">
-                 <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 extra-small btn-copy-gabfas"
-                   data-kode="${this.escapeAttr(leaf.kode_gabfas)}" title="Salin Kode">
-                   <i class="bi bi-clipboard"></i>
-                 </button>
-                 <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 extra-small btn-use-gabfas"
-                   data-kode="${this.escapeAttr(leaf.kode_gabfas)}"
-                   data-ket="${this.escapeAttr(leaf.keterangan_fas)}" title="Gunakan di Form Nomor">
-                   Gunakan <i class="bi bi-arrow-right"></i>
-                 </button>
-               </div>`;
+          if (sNode.headerItem) {
+            const hItem = sNode.headerItem;
+            html += `
+              <div class="tree-series-group">
+                <div class="tree-series-header" ${hasChildren ? `data-tree-toggle="${seriesCollapseId}"` : ''}>
+                  <div class="d-flex align-items-center gap-2 overflow-hidden">
+                    ${hasChildren
+                      ? `<i class="bi bi-chevron-right tree-chevron text-primary flex-shrink-0 ${isSeriesOpen ? 'rotated' : ''}"></i>`
+                      : `<span class="tree-leaf-spacer"></span>`
+                    }
+                    <span class="tree-code-pill tree-code-series">${this.highlightText(hItem.kode_gabfas, keyword)}</span>
+                    <span class="fw-semibold text-dark text-truncate">${this.highlightText(hItem.keterangan_fas, keyword)}</span>
+                    ${hasChildren ? `<span class="badge bg-secondary-subtle text-secondary extra-small rounded-pill">${sNode.subGroups.length} sub</span>` : ''}
+                  </div>
+                  ${this.renderActionButtons(hItem, mode)}
+                </div>
+            `;
+          } else {
+            // Fallback jika sebuah seri ratusan tidak punya baris kepala .000/.100 eksplisit
+            html += `
+              <div class="tree-series-group">
+                <div class="tree-series-header" data-tree-toggle="${seriesCollapseId}">
+                  <div class="d-flex align-items-center gap-2">
+                    <i class="bi bi-chevron-right tree-chevron text-primary ${isSeriesOpen ? 'rotated' : ''}"></i>
+                    <span class="tree-code-pill tree-code-series">Seri ${sNode.hundredGroup}</span>
+                    <span class="fw-semibold text-muted small">Kelompok Kode ${sNode.hundredGroup}</span>
+                  </div>
+                </div>
+            `;
+          }
 
-          html += `
-            <div class="tree-leaf-item ${indentClass}">
-              <div class="d-flex align-items-start gap-2 overflow-hidden">
-                <span class="tree-code-pill">${this.highlightText(leaf.kode_gabfas, keyword)}</span>
-                <span class="text-dark">${this.highlightText(leaf.keterangan_fas, keyword)}</span>
-              </div>
-              ${actionBtnHtml}
-            </div>
-          `;
+          if (hasChildren) {
+            html += `<div id="${seriesCollapseId}" class="tree-leaf-list ${isSeriesOpen ? '' : 'd-none'}">`;
+
+            // Render Level 4 & 5: Sub-Seri Puluhan (KU.010, KU.110, KU.140 -> KU.141, KU.142)
+            sNode.subGroups.forEach((sg, sgIdx) => {
+              const sgItem = sg.headerItem;
+              const hasSubLeaves = sg.leaves && sg.leaves.length > 0;
+              const subCollapseId = `treeSub_${mode}_${rIdx}_${mIdx}_${sIdx}_${sgIdx}`;
+              const isSubOpen = forceExpand !== null ? forceExpand : isSearching;
+
+              if (hasSubLeaves) {
+                html += `
+                  <div class="tree-sub-group">
+                    <div class="tree-leaf-item tree-sub-header" data-tree-toggle="${subCollapseId}">
+                      <div class="d-flex align-items-center gap-2 overflow-hidden">
+                        <i class="bi bi-chevron-right tree-chevron text-info flex-shrink-0 ${isSubOpen ? 'rotated' : ''}"></i>
+                        <span class="tree-code-pill">${this.highlightText(sgItem.kode_gabfas, keyword)}</span>
+                        <span class="fw-medium text-dark">${this.highlightText(sgItem.keterangan_fas, keyword)}</span>
+                        <span class="badge bg-info-subtle text-info-emphasis extra-small rounded-pill">${sg.leaves.length}</span>
+                      </div>
+                      ${this.renderActionButtons(sgItem, mode)}
+                    </div>
+                    <div id="${subCollapseId}" class="tree-subleaf-list ${isSubOpen ? '' : 'd-none'}">
+                `;
+
+                sg.leaves.forEach((leafItem) => {
+                  html += `
+                    <div class="tree-leaf-item tree-deep-leaf">
+                      <div class="d-flex align-items-start gap-2 overflow-hidden">
+                        <span class="tree-branch-line">└</span>
+                        <span class="tree-code-pill tree-code-leaf">${this.highlightText(leafItem.kode_gabfas, keyword)}</span>
+                        <span class="text-dark">${this.highlightText(leafItem.keterangan_fas, keyword)}</span>
+                      </div>
+                      ${this.renderActionButtons(leafItem, mode)}
+                    </div>
+                  `;
+                });
+
+                html += `
+                    </div>
+                  </div>
+                `;
+              } else {
+                html += `
+                  <div class="tree-leaf-item">
+                    <div class="d-flex align-items-start gap-2 overflow-hidden">
+                      <span class="tree-leaf-dot">•</span>
+                      <span class="tree-code-pill">${this.highlightText(sgItem.kode_gabfas, keyword)}</span>
+                      <span class="text-dark">${this.highlightText(sgItem.keterangan_fas, keyword)}</span>
+                    </div>
+                    ${this.renderActionButtons(sgItem, mode)}
+                  </div>
+                `;
+              }
+            });
+
+            html += `</div>`;
+          }
+
+          html += `</div>`;
         });
 
         html += `
@@ -191,26 +384,46 @@ class KamusTreeManager {
     this.bindContainerEvents(containerEl);
   }
 
+  renderActionButtons(item, mode) {
+    if (mode === 'MODAL') {
+      return `
+        <button type="button" class="btn btn-bps-primary btn-sm py-0 px-2 extra-small flex-shrink-0 btn-pick-gabfas"
+          data-kode="${this.escapeAttr(item.kode_gabfas)}"
+          data-ket="${this.escapeAttr(item.keterangan_fas)}">
+          <i class="bi bi-check2 me-1"></i>Pilih
+        </button>
+      `;
+    }
+    return `
+      <div class="d-flex gap-1 flex-shrink-0">
+        <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 extra-small btn-copy-gabfas"
+          data-kode="${this.escapeAttr(item.kode_gabfas)}" title="Salin Kode">
+          <i class="bi bi-clipboard"></i>
+        </button>
+        <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 extra-small btn-use-gabfas"
+          data-kode="${this.escapeAttr(item.kode_gabfas)}"
+          data-ket="${this.escapeAttr(item.keterangan_fas)}" title="Gunakan di Form Nomor">
+          Gunakan <i class="bi bi-arrow-right"></i>
+        </button>
+      </div>
+    `;
+  }
+
   bindContainerEvents(containerEl) {
-    // Toggle expand/collapse cabang pohon
     const toggleHeaders = containerEl.querySelectorAll('[data-tree-toggle]');
     toggleHeaders.forEach((header) => {
-      header.addEventListener('click', () => {
+      header.addEventListener('click', (e) => {
+        // Jangan toggle cabang jika user mengklik tombol aksi di sebelah kanan
+        if (e.target.closest('button')) return;
         const targetId = header.getAttribute('data-tree-toggle');
         const targetBody = document.getElementById(targetId);
         const chevron = header.querySelector('.tree-chevron');
-        if (targetBody) {
-          targetBody.classList.toggle('d-none');
-        }
-        if (chevron) {
-          chevron.classList.toggle('rotated');
-        }
+        if (targetBody) targetBody.classList.toggle('d-none');
+        if (chevron) chevron.classList.toggle('rotated');
       });
     });
 
-    // Tombol Pilih di dalam Modal Picker
-    const pickBtns = containerEl.querySelectorAll('.btn-pick-gabfas');
-    pickBtns.forEach((btn) => {
+    containerEl.querySelectorAll('.btn-pick-gabfas').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const kode = btn.getAttribute('data-kode');
@@ -221,9 +434,7 @@ class KamusTreeManager {
       });
     });
 
-    // Tombol Gunakan di halaman Kamus
-    const useBtns = containerEl.querySelectorAll('.btn-use-gabfas');
-    useBtns.forEach((btn) => {
+    containerEl.querySelectorAll('.btn-use-gabfas').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const kode = btn.getAttribute('data-kode');
@@ -234,9 +445,7 @@ class KamusTreeManager {
       });
     });
 
-    // Tombol Salin Kode
-    const copyBtns = containerEl.querySelectorAll('.btn-copy-gabfas');
-    copyBtns.forEach((btn) => {
+    containerEl.querySelectorAll('.btn-copy-gabfas').forEach((btn) => {
       btn.addEventListener('click', (e) => {
         e.stopPropagation();
         const kode = btn.getAttribute('data-kode');
@@ -269,7 +478,7 @@ class KamusTreeManager {
   highlightText(text, keyword) {
     const safeText = this.escapeHtml(text);
     if (!keyword) return safeText;
-    const escapedKw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+    const escapedKw = keyword.replace(/[.*+?^${}()|[\]\]/g, '\$&');
     const regex = new RegExp(`(${escapedKw})`, 'gi');
     return safeText.replace(regex, '<mark class="bg-warning-subtle text-dark px-1 rounded">$1</mark>');
   }

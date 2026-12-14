@@ -2,8 +2,9 @@
  * ============================================================================
  * SIMANSUR 3316 - LOGIKA UTAMA APLIKASI FRONTEND
  * Instansi : BPS Kabupaten Blora (3316)
- * Fitur    : Autentikasi Ketua Tim, Dashboard KPI & Grafik, Generator Nomor
- *            (Single, Batch/Bulk, Backdate Sisipan), Buku Agenda & Arsip Drive
+ * Fitur    : Autentikasi Ketua Tim, Dashboard KPI & Grafik, Navigasi Tab
+ *            Horizontal (PPK / Naskah Dinas / Surat Tim), Generator Single &
+ *            Batch/Bulk, Backdate Sisipan, Buku Agenda & Arsip Drive
  * ============================================================================
  */
 
@@ -13,8 +14,14 @@
   const AppState = {
     sessionTim: null,
     timList: [],
-    kategoriList: [],
-    kamusList: [],
+    kategoriList: Array.isArray(SIMANSUR_CONFIG.DEFAULT_KATEGORI) ? [...SIMANSUR_CONFIG.DEFAULT_KATEGORI] : [],
+    kamusList: typeof DEFAULT_KAMUS_GABFAS !== 'undefined' ? [...DEFAULT_KAMUS_GABFAS] : [],
+    activeKelompokTab: 'PPK',
+    selectedKategoriByKelompok: {
+      'PPK': 'KAT-01',
+      'Naskah Dinas': 'KAT-07',
+      'Surat Tim': 'KAT-09'
+    },
     logs: [],
     stats: null,
     charts: {
@@ -43,10 +50,14 @@
     prefillInlineApiInput();
     restoreSession();
 
-    // Set default tanggal surat ke hari ini
     const todayStr = new Date().toISOString().split('T')[0];
     const tglInput = document.getElementById('genTanggalInput');
     if (tglInput) tglInput.value = todayStr;
+
+    // Render awal dari master lokal agar langsung responsif
+    populateKategoriDropdowns();
+    renderAllSubjenisPillGrids();
+    setupKamusDataAndTree();
 
     await loadMasterData();
 
@@ -115,7 +126,6 @@
       throw new Error('URL Web App Google Apps Script belum dikonfigurasi.');
     }
 
-    // Menggunakan text/plain agar terhindar dari CORS preflight OPTIONS di Google Apps Script
     const response = await fetch(SIMANSUR_CONFIG.getGasUrl(), {
       method: 'POST',
       redirect: 'follow',
@@ -155,21 +165,31 @@
       const res = await apiGet('initData');
       const data = res.data || {};
 
-      AppState.timList = data.tim || [];
-      AppState.kategoriList = data.kategori || [];
-      AppState.kamusList = data.kamus || [];
+      if (Array.isArray(data.tim) && data.tim.length > 0) {
+        AppState.timList = data.tim;
+      }
+      if (Array.isArray(data.kategori) && data.kategori.length > 0) {
+        AppState.kategoriList = data.kategori;
+      }
+      // Gunakan kamus dari server jika lengkap (>= 50 item), jika belum dimigrasi tetap pakai built-in 701 kode
+      if (Array.isArray(data.kamus) && data.kamus.length >= 50) {
+        AppState.kamusList = data.kamus;
+      }
 
       localStorage.setItem(SIMANSUR_CONFIG.STORAGE_KEYS.CACHE_MASTER, JSON.stringify(data));
       updateServerBadge(true);
     } catch (err) {
       updateServerBadge(false);
-      // Fallback ke cache lokal jika pernah dimuat
       const cached = localStorage.getItem(SIMANSUR_CONFIG.STORAGE_KEYS.CACHE_MASTER);
       if (cached && !forceRefresh) {
         const parsed = JSON.parse(cached);
         AppState.timList = parsed.tim || [];
-        AppState.kategoriList = parsed.kategori || [];
-        AppState.kamusList = parsed.kamus || [];
+        if (Array.isArray(parsed.kategori) && parsed.kategori.length > 0) {
+          AppState.kategoriList = parsed.kategori;
+        }
+        if (Array.isArray(parsed.kamus) && parsed.kamus.length >= 50) {
+          AppState.kamusList = parsed.kamus;
+        }
       } else {
         if (loginSelect) {
           loginSelect.innerHTML = '<option value="">Gagal memuat daftar tim (cek URL GAS)</option>';
@@ -181,6 +201,7 @@
 
     populateTimDropdowns();
     populateKategoriDropdowns();
+    renderAllSubjenisPillGrids();
     setupKamusDataAndTree();
   }
 
@@ -226,8 +247,113 @@
       });
       filterKatSelect.innerHTML = opts;
     }
+  }
 
-    updateGeneratorSubKategoriOptions();
+  /**
+   * ==========================================================================
+   * HORIZONTAL IN-PAGE TABS (SEGMENTED CONTROL) & SUB-JENIS PILL CARDS
+   * ==========================================================================
+   */
+  function switchKelompokTab(kelompokName) {
+    AppState.activeKelompokTab = kelompokName;
+
+    // 1. Update state active pada 3 tombol tab horizontal
+    document.querySelectorAll('.segmented-tab-btn').forEach((btn) => {
+      const isMatch = btn.getAttribute('data-kelompok-tab') === kelompokName;
+      btn.classList.toggle('active', isMatch);
+      btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+    });
+
+    // 2. Tampilkan panel konten spesifik untuk tab terpilih & sembunyikan 2 panel lainnya
+    const panelMap = {
+      'PPK': 'subpanel-PPK',
+      'Naskah Dinas': 'subpanel-NaskahDinas',
+      'Surat Tim': 'subpanel-SuratTim'
+    };
+
+    Object.keys(panelMap).forEach((key) => {
+      const el = document.getElementById(panelMap[key]);
+      if (el) {
+        el.classList.toggle('d-none', key !== kelompokName);
+      }
+    });
+
+    // 3. Sinkronkan kategori aktif untuk kelompok tab ini
+    const activeKatId = AppState.selectedKategoriByKelompok[kelompokName];
+    if (activeKatId) {
+      selectSubKategori(activeKatId);
+    }
+
+    document.getElementById('activeGeneratorFormTitle').textContent = `Detail Permintaan Nomor — ${kelompokName}`;
+  }
+
+  function renderAllSubjenisPillGrids() {
+    const groups = [
+      { kelompok: 'PPK', containerId: 'subjenisGrid-PPK' },
+      { kelompok: 'Naskah Dinas', containerId: 'subjenisGrid-NaskahDinas' },
+      { kelompok: 'Surat Tim', containerId: 'subjenisGrid-SuratTim' }
+    ];
+
+    groups.forEach(({ kelompok, containerId }) => {
+      const container = document.getElementById(containerId);
+      if (!container) return;
+
+      const items = AppState.kategoriList.filter((k) => k.kelompok === kelompok);
+      const selectedId = AppState.selectedKategoriByKelompok[kelompok] || (items[0] ? items[0].id_kategori : '');
+
+      container.innerHTML = items.map((k) => {
+        const isActive = k.id_kategori === selectedId;
+        return `
+          <button
+            type="button"
+            class="subjenis-pill-card ${isActive ? 'active' : ''}"
+            data-select-kat="${escapeAttr(k.id_kategori)}"
+            data-kelompok="${escapeAttr(kelompok)}"
+          >
+            <span class="small text-truncate">${escapeHtml(k.sub_jenis)}</span>
+            <span class="subjenis-code">${escapeHtml(k.kode_subjenis)}</span>
+          </button>
+        `;
+      }).join('');
+
+      container.querySelectorAll('.subjenis-pill-card').forEach((cardBtn) => {
+        cardBtn.addEventListener('click', () => {
+          const katId = cardBtn.getAttribute('data-select-kat');
+          const kel = cardBtn.getAttribute('data-kelompok');
+          AppState.selectedKategoriByKelompok[kel] = katId;
+
+          container.querySelectorAll('.subjenis-pill-card').forEach((c) => {
+            c.classList.toggle('active', c.getAttribute('data-select-kat') === katId);
+          });
+
+          selectSubKategori(katId);
+        });
+      });
+    });
+
+    // Set state awal tab default (PPK)
+    switchKelompokTab(AppState.activeKelompokTab);
+  }
+
+  function selectSubKategori(idKat) {
+    const kat = AppState.kategoriList.find((k) => k.id_kategori === idKat);
+    if (!kat) return;
+
+    document.getElementById('genSelectedKategoriId').value = kat.id_kategori;
+    document.getElementById('genSelectedSubjenisLabel').textContent = kat.sub_jenis;
+    document.getElementById('genPolaBadge').textContent = kat.pola_format;
+
+    const gabfasWrapper = document.getElementById('gabfasFieldWrapper');
+    const gabfasInput = document.getElementById('genGabfasInput');
+    if (kat.butuh_gabfas) {
+      gabfasWrapper.classList.remove('d-none');
+      gabfasInput.setAttribute('required', 'required');
+    } else {
+      gabfasWrapper.classList.add('d-none');
+      gabfasInput.removeAttribute('required');
+    }
+
+    updateLocalLivePreview();
   }
 
   function setupKamusDataAndTree() {
@@ -238,7 +364,6 @@
       badge.textContent = `${AppState.kamusList.length} Kode`;
     }
 
-    // Datalist untuk autocomplete cepat di form generator
     const datalist = document.getElementById('gabfasDatalist');
     if (datalist) {
       datalist.innerHTML = AppState.kamusList
@@ -246,7 +371,6 @@
         .join('');
     }
 
-    // Callback saat kode dipilih dari Tree View (Modal atau Halaman Kamus)
     kamusTree.setSelectCallback((kode, ket, source) => {
       const gabfasInput = document.getElementById('genGabfasInput');
       const gabfasLabel = document.getElementById('genGabfasLabel');
@@ -262,6 +386,12 @@
         if (modalInstance) modalInstance.hide();
       } else if (source === 'PAGE') {
         switchView('generator');
+        // Pastikan tab aktif membutuhkan gabfas (misal Surat Tim atau PPK)
+        const currentKatId = document.getElementById('genSelectedKategoriId').value;
+        const currentKat = AppState.kategoriList.find((k) => k.id_kategori === currentKatId);
+        if (currentKat && !currentKat.butuh_gabfas) {
+          switchKelompokTab('Surat Tim');
+        }
         Swal.fire({
           toast: true,
           position: 'top-end',
@@ -273,7 +403,6 @@
       }
     });
 
-    // Render awal kedua kontainer Tree View
     const pageTreeEl = document.getElementById('kamusTreeContainer');
     const modalTreeEl = document.getElementById('modalKamusTreeContainer');
     kamusTree.render(pageTreeEl, { mode: 'PAGE' });
@@ -332,12 +461,14 @@
     document.getElementById('loginOverlay').classList.add('d-none');
     document.getElementById('appShell').classList.remove('d-none');
 
-    // Update identitas di Sidebar & Form Generator
     document.getElementById('sidebarTimCode').textContent = tim.kode_tim.replace('TIM-', 'T');
     document.getElementById('sidebarTimName').textContent = `${tim.kode_tim} • ${tim.nama_tim}`;
     document.getElementById('sidebarKetuaName').textContent = tim.nama_ketua || 'Ketua Tim';
     document.getElementById('sidebarKodeUnit').textContent = tim.kode_unit;
     document.getElementById('genTimIndicator').textContent = `${tim.kode_tim} (${tim.kode_unit})`;
+
+    const subpanelTimUnit = document.getElementById('subpanelTimUnit');
+    if (subpanelTimUnit) subpanelTimUnit.textContent = tim.kode_unit;
 
     updateLocalLivePreview();
     fetchLogsAndDashboard();
@@ -359,22 +490,18 @@
     if (!SIMANSUR_CONFIG.VIEW_META[viewName]) return;
     AppState.activeView = viewName;
 
-    // Update menu aktif
     document.querySelectorAll('.nav-item-link').forEach((link) => {
       link.classList.toggle('active', link.getAttribute('data-view') === viewName);
     });
 
-    // Tampilkan section view terkait
     document.querySelectorAll('.view-section').forEach((sec) => {
       sec.classList.toggle('d-none', sec.id !== `view-${viewName}`);
     });
 
-    // Update judul & subjudul topbar
     const meta = SIMANSUR_CONFIG.VIEW_META[viewName];
     document.getElementById('pageTitle').textContent = meta.title;
     document.getElementById('pageSubtitle').textContent = meta.subtitle;
 
-    // Tutup sidebar mobile jika terbuka
     closeMobileSidebar();
 
     if (viewName === 'generator') {
@@ -462,7 +589,6 @@
     const persen = st.total > 0 ? Math.round((st.terarsip / st.total) * 100) : 0;
     document.getElementById('kpiPersenArsip').textContent = `${persen}% kelengkapan arsip`;
 
-    // 1. Chart Batang: Volume per Tim Kerja
     const timLabels = AppState.timList.length > 0
       ? AppState.timList.map((t) => `${t.kode_tim} (${t.nama_tim})`)
       : Object.keys(st.per_tim);
@@ -487,9 +613,7 @@
         options: {
           responsive: true,
           maintainAspectRatio: false,
-          plugins: {
-            legend: { display: false }
-          },
+          plugins: { legend: { display: false } },
           scales: {
             y: { beginAtZero: true, ticks: { precision: 0 } },
             x: { ticks: { font: { size: 10 } } }
@@ -498,7 +622,6 @@
       });
     }
 
-    // 2. Chart Donat: Proporsi per Kategori Naskah
     const katLabels = Object.keys(st.per_kategori);
     const katValues = Object.values(st.per_kategori);
     const palette = [
@@ -532,7 +655,6 @@
       });
     }
 
-    // 3. Chart Garis: Tren Bulanan
     const bulanKeys = ['01', '02', '03', '04', '05', '06', '07', '08', '09', '10', '11', '12'];
     const bulanShort = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agt', 'Sep', 'Okt', 'Nov', 'Des'];
     const bulanVals = bulanKeys.map((b) => (st.per_bulan ? (st.per_bulan[b] || 0) : 0));
@@ -601,44 +723,11 @@
 
   /**
    * ==========================================================================
-   * FORM GENERATOR NOMOR SURAT (SINGLE, BATCH/BULK, & BACKDATE SISIPAN)
+   * LIVE PREVIEW & SUBMIT GENERATOR NOMOR SURAT
    * ==========================================================================
    */
-  function updateGeneratorSubKategoriOptions() {
-    const kelompok = document.getElementById('genKelompokSelect').value;
-    const katSelect = document.getElementById('genKategoriSelect');
-    if (!katSelect) return;
-
-    const filtered = AppState.kategoriList.filter((k) => k.kelompok === kelompok);
-    katSelect.innerHTML = filtered
-      .map((k) => `<option value="${escapeHtml(k.id_kategori)}">${escapeHtml(k.sub_jenis)} (${escapeHtml(k.kode_subjenis)})</option>`)
-      .join('');
-
-    handleSelectedKategoriChange();
-  }
-
-  function handleSelectedKategoriChange() {
-    const idKat = document.getElementById('genKategoriSelect').value;
-    const kat = AppState.kategoriList.find((k) => k.id_kategori === idKat);
-    if (!kat) return;
-
-    document.getElementById('genPolaBadge').textContent = kat.pola_format;
-
-    const gabfasWrapper = document.getElementById('gabfasFieldWrapper');
-    const gabfasInput = document.getElementById('genGabfasInput');
-    if (kat.butuh_gabfas) {
-      gabfasWrapper.classList.remove('d-none');
-      gabfasInput.setAttribute('required', 'required');
-    } else {
-      gabfasWrapper.classList.add('d-none');
-      gabfasInput.removeAttribute('required');
-    }
-
-    updateLocalLivePreview();
-  }
-
   function updateLocalLivePreview() {
-    const idKat = document.getElementById('genKategoriSelect').value;
+    const idKat = document.getElementById('genSelectedKategoriId').value;
     const kat = AppState.kategoriList.find((k) => k.id_kategori === idKat);
     if (!kat) return;
 
@@ -677,7 +766,7 @@
 
   async function handleCheckServerPreview() {
     const btn = document.getElementById('btnPreviewServer');
-    const idKat = document.getElementById('genKategoriSelect').value;
+    const idKat = document.getElementById('genSelectedKategoriId').value;
     const tglVal = document.getElementById('genTanggalInput').value;
     const gabfasVal = document.getElementById('genGabfasInput').value.trim().toUpperCase() || 'VS.300';
     const modeBackdate = document.getElementById('genModeBackdateSelect').value;
@@ -709,7 +798,7 @@
     e.preventDefault();
     if (!AppState.sessionTim) return;
 
-    const idKategori = document.getElementById('genKategoriSelect').value;
+    const idKategori = document.getElementById('genSelectedKategoriId').value;
     const kat = AppState.kategoriList.find((k) => k.id_kategori === idKategori);
     const tanggalSurat = document.getElementById('genTanggalInput').value;
     const modeBackdate = document.getElementById('genModeBackdateSelect').value;
@@ -748,7 +837,7 @@
       html: `
         <div class="text-start small">
           <div><strong>Tim Pengambil:</strong> ${escapeHtml(AppState.sessionTim.kode_tim)} - ${escapeHtml(AppState.sessionTim.nama_tim)}</div>
-          <div><strong>Kategori:</strong> ${escapeHtml(kat ? kat.sub_jenis : idKategori)}</div>
+          <div><strong>Kategori:</strong> [${escapeHtml(kat ? kat.kelompok : '')}] ${escapeHtml(kat ? kat.sub_jenis : idKategori)}</div>
           <div><strong>Tanggal Surat:</strong> ${escapeHtml(tanggalSurat)}</div>
           <div><strong>Mode:</strong> ${modeBackdate === 'SISIPAN' ? 'Sisipan Backdate (.' + nomorIndukSisipan + ')' : 'Normal'}</div>
           <div><strong>Perihal:</strong> ${escapeHtml(perihal)}</div>
@@ -783,7 +872,6 @@
       AppState.lastGeneratedList = res.data || [];
       renderGeneratedResults(AppState.lastGeneratedList);
 
-      // Reset sebagian field agar siap dipakai lagi
       document.getElementById('genPenerimaSingleInput').value = '';
       document.getElementById('genPenerimaBatchTextarea').value = '';
       document.getElementById('batchCountBadge').textContent = '0 baris';
@@ -1004,7 +1092,6 @@
   }
 
   function bindAgendaRowActions() {
-    // Copy nomor
     document.querySelectorAll('.btn-copy-row-nomor').forEach((btn) => {
       btn.addEventListener('click', () => {
         const nomor = btn.getAttribute('data-nomor');
@@ -1012,7 +1099,6 @@
       });
     });
 
-    // Buka modal Upload Arsip
     document.querySelectorAll('.btn-open-upload').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
@@ -1028,7 +1114,6 @@
       });
     });
 
-    // Buka modal Edit / Void
     document.querySelectorAll('.btn-open-edit').forEach((btn) => {
       btn.addEventListener('click', () => {
         const id = btn.getAttribute('data-id');
@@ -1280,6 +1365,14 @@
       });
     });
 
+    // 3 Tombol Tab Horizontal (In-Page Tabs / Segmented Control)
+    document.querySelectorAll('.segmented-tab-btn').forEach((tabBtn) => {
+      tabBtn.addEventListener('click', () => {
+        const kelompok = tabBtn.getAttribute('data-kelompok-tab');
+        switchKelompokTab(kelompok);
+      });
+    });
+
     // Topbar Filter Tahun & Tombol Sinkronkan
     document.getElementById('globalYearSelect').addEventListener('change', fetchLogsAndDashboard);
     document.getElementById('refreshDataBtn').addEventListener('click', async () => {
@@ -1296,8 +1389,6 @@
     });
 
     // Form Generator Events
-    document.getElementById('genKelompokSelect').addEventListener('change', updateGeneratorSubKategoriOptions);
-    document.getElementById('genKategoriSelect').addEventListener('change', handleSelectedKategoriChange);
     document.getElementById('genTanggalInput').addEventListener('change', updateLocalLivePreview);
     document.getElementById('genNomorIndukInput').addEventListener('input', updateLocalLivePreview);
 
@@ -1434,11 +1525,6 @@
     document.getElementById('btnSubmitVoidNomor').addEventListener('click', handleConfirmVoidNomor);
   }
 
-  /**
-   * ==========================================================================
-   * HELPER UTILITAS UI
-   * ==========================================================================
-   */
   function setButtonLoading(btn, isLoading, labelHtml) {
     if (!btn) return;
     btn.disabled = isLoading;
