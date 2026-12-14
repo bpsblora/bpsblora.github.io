@@ -478,7 +478,7 @@ class KamusTreeManager {
   highlightText(text, keyword) {
     const safeText = this.escapeHtml(text);
     if (!keyword) return safeText;
-    const escapedKw = keyword.replace(/[.*+?^${}()|[\]\]/g, '\$&');
+    const escapedKw = keyword.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
     const regex = new RegExp(`(${escapedKw})`, 'gi');
     return safeText.replace(regex, '<mark class="bg-warning-subtle text-dark px-1 rounded">$1</mark>');
   }
