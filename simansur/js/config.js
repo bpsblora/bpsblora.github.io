@@ -36,22 +36,22 @@ const SIMANSUR_CONFIG = {
       subtitle: 'Pencarian nomor surat, unggah dokumen arsip PDF/DOCX, dan ekspor laporan'
     },
     kamus: {
-      title: 'Kamus Klasifikasi (Gabfas)',
+      title: 'Kamus Klasifikasi Arsip',
       subtitle: 'Hierarki pohon kode klasifikasi arsip Fasilitatif & Substantif BPS'
     }
   },
 
   DEFAULT_KATEGORI: [
-    { id_kategori: 'KAT-01', kelompok: 'PPK', sub_jenis: 'SPK Mitra Rutin', kode_subjenis: 'SPK.R', pola_format: 'B-{NO4}{SISIPAN}/3316-SPK.R/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-02', kelompok: 'PPK', sub_jenis: 'SPK Mitra Non Rutin', kode_subjenis: 'SPK.NR', pola_format: 'B-{NO4}{SISIPAN}/3316-SPK.NR/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-03', kelompok: 'PPK', sub_jenis: 'BAST Mitra Rutin', kode_subjenis: 'BAST.R', pola_format: 'B-{NO4}{SISIPAN}/3316-BAST.R/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-04', kelompok: 'PPK', sub_jenis: 'BAST Mitra Non Rutin', kode_subjenis: 'BAST.NR', pola_format: 'B-{NO4}{SISIPAN}/3316-BAST.NR/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-05', kelompok: 'PPK', sub_jenis: 'Pengadaan Barang', kode_subjenis: 'PB', pola_format: 'B-{NO4}{SISIPAN}/3316-PB/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-06', kelompok: 'PPK', sub_jenis: 'Pengadaan Jasa', kode_subjenis: 'PJ', pola_format: 'B-{NO4}{SISIPAN}/3316-PJ/{GABFAS}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-07', kelompok: 'Naskah Dinas', sub_jenis: 'SK Tim', kode_subjenis: 'SK_TIM', pola_format: 'Nomor {NO3}{SISIPAN} Tahun {TAHUN}', digit_urut: 3, butuh_gabfas: false },
-    { id_kategori: 'KAT-08', kelompok: 'Naskah Dinas', sub_jenis: 'SK KPA', kode_subjenis: 'SK_KPA', pola_format: '{NO3}{SISIPAN}/KPA/{BLN2}/{TAHUN}', digit_urut: 3, butuh_gabfas: false },
-    { id_kategori: 'KAT-09', kelompok: 'Surat Tim', sub_jenis: 'Kegiatan Tim', kode_subjenis: 'KEG_TIM', pola_format: 'B-{NO4}{SISIPAN}/{UNIT}/{GABFAS}/{BLN2}/{TAHUN}', digit_urut: 4, butuh_gabfas: true },
-    { id_kategori: 'KAT-10', kelompok: 'Surat Tim', sub_jenis: 'Form Permintaan', kode_subjenis: 'FP_TIM', pola_format: 'B-{NO4}{SISIPAN}/{UNIT}/{GABFAS}/{BLN2}/{TAHUN}', digit_urut: 4, butuh_gabfas: true }
+    { id_kategori: 'KAT-01', kelompok: 'PPK', sub_jenis: 'SPK Mitra Rutin', kode_subjenis: 'SPK.R', pola_format: 'B-{4DigitNomor}{KodeTim}/3316-SPK.R/{KodeKlasifikasiArsip}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-02', kelompok: 'PPK', sub_jenis: 'SPK Mitra Non Rutin', kode_subjenis: 'SPK.NR', pola_format: 'B-{4DigitNomor}{KodeTim}/3316-SPK.NR/{KodeKlasifikasiArsip}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-03', kelompok: 'PPK', sub_jenis: 'BAST Mitra Rutin', kode_subjenis: 'BAST.R', pola_format: 'B-{4DigitNomor}{KodeTim}/3316-BAST.R/{KodeKlasifikasiArsip}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-04', kelompok: 'PPK', sub_jenis: 'BAST Mitra Non Rutin', kode_subjenis: 'BAST.NR', pola_format: 'B-{4DigitNomor}{KodeTim}/3316-BAST.NR/{KodeKlasifikasiArsip}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-05', kelompok: 'PPK', sub_jenis: 'Pengadaan Barang', kode_subjenis: 'PB', pola_format: 'B-{4DigitNomor}{KodeTim}/3316-PB/{KodeKlasifikasiArsip}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-06', kelompok: 'PPK', sub_jenis: 'Pengadaan Jasa', kode_subjenis: 'PJ', pola_format: 'B-{4DigitNomor}{KodeTim}/3316-PJ/{KodeKlasifikasiArsip}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-07', kelompok: 'Naskah Dinas', sub_jenis: 'SK Tim', kode_subjenis: 'SK_TIM', pola_format: 'Nomor {3DigitNomor}{KodeTim} Tahun {4DigitTahun}', digit_urut: 3, butuh_gabfas: false },
+    { id_kategori: 'KAT-08', kelompok: 'Naskah Dinas', sub_jenis: 'SK KPA', kode_subjenis: 'SK_KPA', pola_format: '{3DigitNomor}{KodeTim}/KPA/{2DigitBulan}/{4DigitTahun}', digit_urut: 3, butuh_gabfas: false },
+    { id_kategori: 'KAT-09', kelompok: 'Surat Tim', sub_jenis: 'Kegiatan Tim', kode_subjenis: 'KEG_TIM', pola_format: 'B-{4DigitNomor}{KodeTim}/{UNIT}/{KodeKlasifikasiArsip}/{2DigitBulan}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true },
+    { id_kategori: 'KAT-10', kelompok: 'Surat Tim', sub_jenis: 'Form Permintaan', kode_subjenis: 'FP_TIM', pola_format: 'B-{4DigitNomor}{KodeTim}/{UNIT}/{KodeKlasifikasiArsip}/{2DigitBulan}/{4DigitTahun}', digit_urut: 4, butuh_gabfas: true }
   ],
 
   getGasUrl: function () {

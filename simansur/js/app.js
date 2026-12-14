@@ -335,13 +335,23 @@
     switchKelompokTab(AppState.activeKelompokTab);
   }
 
+  function formatPolaDisplay(rawPola) {
+    return String(rawPola || '')
+      .replace(/\{NO4\}/g, '{4DigitNomor}')
+      .replace(/\{NO3\}/g, '{3DigitNomor}')
+      .replace(/\{SISIPAN\}/g, '{KodeTim}')
+      .replace(/\{GABFAS\}/g, '{KodeKlasifikasiArsip}')
+      .replace(/\{BLN2\}/g, '{2DigitBulan}')
+      .replace(/\{TAHUN\}/g, '{4DigitTahun}');
+  }
+
   function selectSubKategori(idKat) {
     const kat = AppState.kategoriList.find((k) => k.id_kategori === idKat);
     if (!kat) return;
 
     document.getElementById('genSelectedKategoriId').value = kat.id_kategori;
     document.getElementById('genSelectedSubjenisLabel').textContent = kat.sub_jenis;
-    document.getElementById('genPolaBadge').textContent = kat.pola_format;
+    document.getElementById('genPolaBadge').textContent = formatPolaDisplay(kat.pola_format);
 
     const gabfasWrapper = document.getElementById('gabfasFieldWrapper');
     const gabfasInput = document.getElementById('genGabfasInput');
@@ -745,13 +755,13 @@
     const sisipanStr = modeBackdate === 'SISIPAN' ? '.A' : '';
 
     let formatted = kat.pola_format;
-    formatted = formatted.replace('{NO4}', no4);
-    formatted = formatted.replace('{NO3}', no3);
-    formatted = formatted.replace('{SISIPAN}', sisipanStr);
-    formatted = formatted.replace('{UNIT}', unitKode);
-    formatted = formatted.replace('{GABFAS}', gabfasRaw || 'KODE');
-    formatted = formatted.replace('{BLN2}', bln2);
-    formatted = formatted.replace('{TAHUN}', tahun);
+    formatted = formatted.replace(/\{4DigitNomor\}|\{NO4\}/g, no4);
+    formatted = formatted.replace(/\{3DigitNomor\}|\{NO3\}/g, no3);
+    formatted = formatted.replace(/\{KodeTim\}|\{SISIPAN\}/g, sisipanStr);
+    formatted = formatted.replace(/\{UNIT\}/g, unitKode);
+    formatted = formatted.replace(/\{KodeKlasifikasiArsip\}|\{GABFAS\}/g, gabfasRaw || 'KODE');
+    formatted = formatted.replace(/\{2DigitBulan\}|\{BLN2\}/g, bln2);
+    formatted = formatted.replace(/\{4DigitTahun\}|\{TAHUN\}/g, tahun);
 
     document.getElementById('livePreviewNomor').textContent = formatted;
     document.getElementById('livePreviewYearBadge').textContent = `Tahun ${tahun}`;
@@ -823,7 +833,7 @@
     }
 
     if (kat && kat.butuh_gabfas && !kodeGabfas) {
-      Swal.fire('Kode Klasifikasi Wajib', `Sub-jenis ${kat.sub_jenis} wajib memilih Kode Klasifikasi Arsip (Gabfas).`, 'warning');
+      Swal.fire('Kode Klasifikasi Wajib', `Sub-jenis ${kat.sub_jenis} wajib memilih Kode Klasifikasi Arsip.`, 'warning');
       return;
     }
 

@@ -166,7 +166,7 @@
         </a>
         <a href="#kamus" class="nav-item-link" data-view="kamus">
           <i class="bi bi-diagram-3-fill"></i>
-          <span>Kamus Klasifikasi (Gabfas)</span>
+          <span>Kamus Klasifikasi Arsip</span>
         </a>
       </nav>
 
@@ -454,7 +454,7 @@
                     <span class="fw-bold small text-dark">
                       <i class="bi bi-1-circle-fill text-primary me-1"></i> Pilih Jenis Naskah Dinas (Surat Keputusan):
                     </span>
-                    <span class="badge bg-info-subtle text-info-emphasis extra-small">Tanpa Kode Gabfas</span>
+                    <span class="badge bg-info-subtle text-info-emphasis extra-small">Tanpa Kode Klasifikasi</span>
                   </div>
                   <div id="subjenisGrid-NaskahDinas" class="subjenis-pill-grid"></div>
                 </div>
@@ -499,13 +499,13 @@
                     <!-- Info Pola Format Terpilih -->
                     <div class="alert alert-light border py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
                       <span class="extra-small text-muted">Pola Format Baku (<strong id="genSelectedSubjenisLabel">SPK Mitra Rutin</strong>):</span>
-                      <code id="genPolaBadge" class="fw-semibold text-primary">B-{NO4}/3316-SPK.R/{GABFAS}/{TAHUN}</code>
+                      <code id="genPolaBadge" class="fw-semibold text-primary">B-{4DigitNomor}{KodeTim}/3316-SPK.R/{KodeKlasifikasiArsip}/{4DigitTahun}</code>
                     </div>
 
-                    <!-- Kode Klasifikasi Gabfas -->
+                    <!-- Kode Klasifikasi Arsip -->
                     <div id="gabfasFieldWrapper" class="mb-3">
                       <label for="genGabfasInput" class="form-label fw-semibold small">
-                        2. Kode Klasifikasi Arsip (Gabfas) <span class="text-danger">*</span>
+                        2. Kode Klasifikasi Arsip <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
                         <input
@@ -867,7 +867,7 @@
 
             <div class="card-body p-3 p-md-4">
               <div id="kamusTreeContainer" class="kamus-tree-wrapper">
-                <div class="text-center text-muted py-5">Memuat struktur pohon Kamus Gabfas...</div>
+                <div class="text-center text-muted py-5">Memuat struktur pohon Kamus Klasifikasi Arsip...</div>
               </div>
             </div>
           </div>
@@ -878,14 +878,14 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 1: PICKER TREE KAMUS GABFAS DARI FORM GENERATOR                 -->
+  <!-- MODAL 1: PICKER TREE KAMUS KLASIFIKASI ARSIP DARI FORM GENERATOR      -->
   <!-- ===================================================================== -->
   <div class="modal fade" id="modalKamusPicker" tabindex="-1" aria-labelledby="modalKamusPickerLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header bg-bps-navy text-white">
           <h5 class="modal-title h6 fw-bold" id="modalKamusPickerLabel">
-            <i class="bi bi-diagram-3-fill me-2"></i>Pilih Kode Klasifikasi Arsip (Kamus Gabfas)
+            <i class="bi bi-diagram-3-fill me-2"></i>Pilih Kode Klasifikasi Arsip
           </h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>
