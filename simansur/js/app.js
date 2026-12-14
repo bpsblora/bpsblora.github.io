@@ -34,7 +34,11 @@
       perPage: SIMANSUR_CONFIG.ITEMS_PER_PAGE
     },
     lastGeneratedList: [],
-    activeView: 'dashboard'
+    activeView: 'dashboard',
+    counters: {},      // { '2027': { 'KAT-01': 12, ... } } indeks terakhir dari server
+    lastTanggal: {},   // { '2027': { 'KAT-01': '2027-03-02', ... } }
+    requestId: null,   // id anti-duplikat untuk penerbitan nomor
+    requestSig: null
   };
 
   const kamusTree = new KamusTreeManager();
@@ -50,12 +54,16 @@
     prefillInlineApiInput();
     restoreSession();
 
-    const todayStr = new Date().toISOString().split('T')[0];
+    const batchMaxLabel = document.getElementById('batchMaxLabel');
+    if (batchMaxLabel) batchMaxLabel.textContent = SIMANSUR_CONFIG.MAX_BATCH;
+
+    const todayStr = todayLocalISO();
     const tglInput = document.getElementById('genTanggalInput');
     if (tglInput) tglInput.value = todayStr;
 
     // Render awal dari master lokal agar langsung responsif
     populateKategoriDropdowns();
+    populateYearSelect(null, null);
     renderAllSubjenisPillGrids();
     setupKamusDataAndTree();
 
@@ -80,7 +88,13 @@
     try {
       const raw = localStorage.getItem(SIMANSUR_CONFIG.STORAGE_KEYS.SESSION_TIM);
       if (raw) {
-        AppState.sessionTim = JSON.parse(raw);
+        const parsed = JSON.parse(raw);
+        // Sesi lama tanpa token tidak lagi valid di server
+        if (parsed && parsed.token) {
+          AppState.sessionTim = parsed;
+        } else {
+          localStorage.removeItem(SIMANSUR_CONFIG.STORAGE_KEYS.SESSION_TIM);
+        }
       }
     } catch (e) {
       AppState.sessionTim = null;
@@ -99,6 +113,9 @@
 
     const url = new URL(SIMANSUR_CONFIG.getGasUrl());
     url.searchParams.set('action', action);
+    if (action !== 'initData' && AppState.sessionTim && AppState.sessionTim.token) {
+      url.searchParams.set('token', AppState.sessionTim.token);
+    }
     Object.keys(params).forEach((key) => {
       if (params[key] !== undefined && params[key] !== null) {
         url.searchParams.set(key, params[key]);
@@ -116,7 +133,7 @@
 
     const json = await response.json();
     if (json.status !== 'success') {
-      throw new Error(json.message || 'Permintaan GET gagal diproses oleh server.');
+      throw makeApiError(json, 'Permintaan GET gagal diproses oleh server.');
     }
     return json;
   }
@@ -132,7 +149,11 @@
       headers: {
         'Content-Type': 'text/plain;charset=utf-8'
       },
-      body: JSON.stringify(payload)
+      body: JSON.stringify(
+        (payload.action !== 'login' && AppState.sessionTim && AppState.sessionTim.token)
+          ? Object.assign({}, payload, { token: AppState.sessionTim.token })
+          : payload
+      )
     });
 
     if (!response.ok) {
@@ -141,9 +162,22 @@
 
     const json = await response.json();
     if (json.status !== 'success') {
-      throw new Error(json.message || 'Transaksi gagal diproses oleh server.');
+      throw makeApiError(json, 'Transaksi gagal diproses oleh server.');
     }
     return json;
+  }
+
+  function makeApiError(json, fallbackMsg) {
+    const err = new Error(json.message || fallbackMsg);
+    err.code = json.code || '';
+    if (err.code === 'AUTH') handleAuthExpired(err.message);
+    return err;
+  }
+
+  function handleAuthExpired(message) {
+    if (!AppState.sessionTim) return;
+    handleLogout(true);
+    Swal.fire('Sesi Berakhir', message || 'Silakan login kembali.', 'info');
   }
 
   /**
@@ -161,9 +195,11 @@
       return;
     }
 
+    let masterSnapshot = null;
     try {
       const res = await apiGet('initData');
       const data = res.data || {};
+      masterSnapshot = data;
 
       if (Array.isArray(data.tim) && data.tim.length > 0) {
         AppState.timList = data.tim;
@@ -183,6 +219,7 @@
       const cached = localStorage.getItem(SIMANSUR_CONFIG.STORAGE_KEYS.CACHE_MASTER);
       if (cached && !forceRefresh) {
         const parsed = JSON.parse(cached);
+        masterSnapshot = parsed;
         AppState.timList = parsed.tim || [];
         if (Array.isArray(parsed.kategori) && parsed.kategori.length > 0) {
           AppState.kategoriList = parsed.kategori;
@@ -201,8 +238,51 @@
 
     populateTimDropdowns();
     populateKategoriDropdowns();
+    populateYearSelect(masterSnapshot && masterSnapshot.tahun_list, masterSnapshot && masterSnapshot.server_year);
     renderAllSubjenisPillGrids();
     setupKamusDataAndTree();
+  }
+
+  /**
+   * Daftar tahun berasal dari server (semua tahun di LOG_SURAT + tahun berjalan & berikutnya).
+   * Pilihan awal: pilihan terakhir pengguna > DEFAULT_YEAR (bila ada) > tahun server.
+   */
+  function populateYearSelect(tahunList, serverYear) {
+    const sel = document.getElementById('globalYearSelect');
+    if (!sel) return;
+
+    const cy = new Date().getFullYear();
+    const years = (Array.isArray(tahunList) && tahunList.length > 0)
+      ? tahunList.map(String)
+      : [String(cy + 1), String(cy), String(cy - 1)];
+    const uniq = [...new Set(years)].sort((a, b) => Number(b) - Number(a));
+
+    sel.innerHTML = uniq.map((y) => `<option value="${escapeAttr(y)}">${escapeHtml(y)}</option>`).join('')
+      + '<option value="ALL">Semua</option>';
+
+    const saved = localStorage.getItem(SIMANSUR_CONFIG.STORAGE_KEYS.YEAR_FILTER);
+    const candidates = [saved, SIMANSUR_CONFIG.DEFAULT_YEAR, String(serverYear || cy)];
+    const pick = candidates.find((c) => c && [...sel.options].some((o) => o.value === c));
+    sel.value = pick || uniq[0];
+  }
+
+  /** Badge yang dulu hardcode kini dihitung dari data master. */
+  function updateDynamicCounts() {
+    const tabIds = { 'PPK': 'tabCount-PPK', 'Naskah Dinas': 'tabCount-NaskahDinas', 'Surat Tim': 'tabCount-SuratTim' };
+    Object.keys(tabIds).forEach((kelompok) => {
+      const el = document.getElementById(tabIds[kelompok]);
+      if (el) el.textContent = `${AppState.kategoriList.filter((k) => k.kelompok === kelompok).length} Jenis`;
+    });
+
+    const katBadge = document.getElementById('chartKatCountBadge');
+    if (katBadge) katBadge.textContent = `${AppState.kategoriList.length} Kategori`;
+
+    const timBadge = document.getElementById('chartTimRangeBadge');
+    if (timBadge) {
+      const list = AppState.timList;
+      timBadge.textContent = list.length === 0 ? 'Semua Tim'
+        : (list.length === 1 ? list[0].kode_tim : `${list[0].kode_tim} s.d. ${list[list.length - 1].kode_tim}`);
+    }
   }
 
   function updateServerBadge(isOnline) {
@@ -236,6 +316,7 @@
       });
       filterTimSelect.innerHTML = fOpts;
     }
+    updateDynamicCounts();
   }
 
   function populateKategoriDropdowns() {
@@ -262,6 +343,7 @@
       const isMatch = btn.getAttribute('data-kelompok-tab') === kelompokName;
       btn.classList.toggle('active', isMatch);
       btn.setAttribute('aria-selected', isMatch ? 'true' : 'false');
+      btn.setAttribute('tabindex', isMatch ? '0' : '-1');
     });
 
     // 2. Tampilkan panel konten spesifik untuk tab terpilih & sembunyikan 2 panel lainnya
@@ -307,6 +389,7 @@
           <button
             type="button"
             class="subjenis-pill-card ${isActive ? 'active' : ''}"
+            aria-pressed="${isActive ? 'true' : 'false'}"
             data-select-kat="${escapeAttr(k.id_kategori)}"
             data-kelompok="${escapeAttr(kelompok)}"
           >
@@ -323,7 +406,9 @@
           AppState.selectedKategoriByKelompok[kel] = katId;
 
           container.querySelectorAll('.subjenis-pill-card').forEach((c) => {
-            c.classList.toggle('active', c.getAttribute('data-select-kat') === katId);
+            const on = c.getAttribute('data-select-kat') === katId;
+            c.classList.toggle('active', on);
+            c.setAttribute('aria-pressed', on ? 'true' : 'false');
           });
 
           selectSubKategori(katId);
@@ -332,17 +417,8 @@
     });
 
     // Set state awal tab default (PPK)
+    updateDynamicCounts();
     switchKelompokTab(AppState.activeKelompokTab);
-  }
-
-  function formatPolaDisplay(rawPola) {
-    return String(rawPola || '')
-      .replace(/\{NO4\}/g, '{4DigitNomor}')
-      .replace(/\{NO3\}/g, '{3DigitNomor}')
-      .replace(/\{SISIPAN\}/g, '{KodeTim}')
-      .replace(/\{GABFAS\}/g, '{KodeKlasifikasiArsip}')
-      .replace(/\{BLN2\}/g, '{2DigitBulan}')
-      .replace(/\{TAHUN\}/g, '{4DigitTahun}');
   }
 
   function selectSubKategori(idKat) {
@@ -351,7 +427,6 @@
 
     document.getElementById('genSelectedKategoriId').value = kat.id_kategori;
     document.getElementById('genSelectedSubjenisLabel').textContent = kat.sub_jenis;
-    document.getElementById('genPolaBadge').textContent = formatPolaDisplay(kat.pola_format);
 
     const gabfasWrapper = document.getElementById('gabfasFieldWrapper');
     const gabfasInput = document.getElementById('genGabfasInput');
@@ -482,10 +557,18 @@
 
     updateLocalLivePreview();
     fetchLogsAndDashboard();
+    fetchCounters(currentFormYear(), true);
   }
 
-  function handleLogout() {
+  function handleLogout(skipRemote) {
+    if (skipRemote !== true && AppState.sessionTim && AppState.sessionTim.token) {
+      apiPost({ action: 'logout' }).catch(() => {});
+    }
     AppState.sessionTim = null;
+    AppState.counters = {};
+    AppState.lastTanggal = {};
+    AppState.requestId = null;
+    AppState.requestSig = null;
     localStorage.removeItem(SIMANSUR_CONFIG.STORAGE_KEYS.SESSION_TIM);
     document.getElementById('appShell').classList.add('d-none');
     document.getElementById('loginOverlay').classList.remove('d-none');
@@ -736,42 +819,205 @@
    * LIVE PREVIEW & SUBMIT GENERATOR NOMOR SURAT
    * ==========================================================================
    */
-  function updateLocalLivePreview() {
+  /**
+   * Tanggal lokal (WIB/zona perangkat) format YYYY-MM-DD.
+   * toISOString() memakai UTC sehingga pukul 00.00-06.59 WIB terbaca "kemarin".
+   */
+  function todayLocalISO() {
+    const d = new Date();
+    const mm = String(d.getMonth() + 1).padStart(2, '0');
+    const dd = String(d.getDate()).padStart(2, '0');
+    return `${d.getFullYear()}-${mm}-${dd}`;
+  }
+
+  function currentFormYear() {
+    const tgl = document.getElementById('genTanggalInput').value || todayLocalISO();
+    return tgl.substring(0, 4);
+  }
+
+  /** Ambil indeks terakhir per kategori untuk satu tahun (cache per tahun; force = muat ulang). */
+  async function fetchCounters(tahun, force) {
+    if (!AppState.sessionTim) return;
+    const y = String(tahun);
+    if (!force && AppState.counters[y]) return;
+    try {
+      const res = await apiGet('getCounters', { tahun: y });
+      AppState.counters[y] = (res.data && res.data.counters) || {};
+      AppState.lastTanggal[y] = (res.data && res.data.last_tanggal) || {};
+      updateLocalLivePreview();
+    } catch (err) {
+      console.warn('Gagal memuat counter:', err.message);
+    }
+  }
+
+  const FORMAT_TOKEN_INFO = {
+    NO4: 'nomor urut 4 digit',
+    NO3: 'nomor urut 3 digit',
+    SISIPAN: 'akhiran sisipan backdate (.A, .B, ...)',
+    UNIT: 'kode unit tim',
+    GABFAS: 'kode klasifikasi arsip',
+    BLN2: 'bulan surat 2 digit',
+    TAHUN: 'tahun surat'
+  };
+
+  /** Ambil nilai form yang memengaruhi format nomor. */
+  function readFormatState() {
     const idKat = document.getElementById('genSelectedKategoriId').value;
     const kat = AppState.kategoriList.find((k) => k.id_kategori === idKat);
-    if (!kat) return;
+    if (!kat) return null;
 
-    const tglVal = document.getElementById('genTanggalInput').value || new Date().toISOString().split('T')[0];
-    const tahun = tglVal.substring(0, 4) || '2027';
-    const bln2 = tglVal.substring(5, 7) || '01';
-    const gabfasRaw = (document.getElementById('genGabfasInput').value || 'VS.300').trim().toUpperCase();
-    const modeBackdate = document.getElementById('genModeBackdateSelect').value;
-    const nomorInduk = Number(document.getElementById('genNomorIndukInput').value || 1);
-    const unitKode = AppState.sessionTim ? AppState.sessionTim.kode_unit : '33160';
+    const tglVal = document.getElementById('genTanggalInput').value || todayLocalISO();
+    const gabfasInput = (document.getElementById('genGabfasInput').value || '').trim().toUpperCase();
+    const mode = document.getElementById('genModeBackdateSelect').value;
+    const nomorInduk = Number(document.getElementById('genNomorIndukInput').value || 0);
 
-    const urutAngka = modeBackdate === 'SISIPAN' ? (nomorInduk > 0 ? nomorInduk : 1) : 1;
-    const no4 = String(urutAngka).padStart(4, '0');
-    const no3 = String(urutAngka).padStart(3, '0');
-    const sisipanStr = modeBackdate === 'SISIPAN' ? '.A' : '';
+    const tahunForm = tglVal.substring(0, 4) || SIMANSUR_CONFIG.DEFAULT_YEAR;
+    const counterMap = AppState.counters[tahunForm];
+    const tglMap = AppState.lastTanggal[tahunForm] || {};
 
-    let formatted = kat.pola_format;
-    formatted = formatted.replace(/\{4DigitNomor\}|\{NO4\}/g, no4);
-    formatted = formatted.replace(/\{3DigitNomor\}|\{NO3\}/g, no3);
-    formatted = formatted.replace(/\{KodeTim\}|\{SISIPAN\}/g, sisipanStr);
-    formatted = formatted.replace(/\{UNIT\}/g, unitKode);
-    formatted = formatted.replace(/\{KodeKlasifikasiArsip\}|\{GABFAS\}/g, gabfasRaw || 'KODE');
-    formatted = formatted.replace(/\{2DigitBulan\}|\{BLN2\}/g, bln2);
-    formatted = formatted.replace(/\{4DigitTahun\}|\{TAHUN\}/g, tahun);
+    return {
+      kat,
+      tglVal,
+      lastIndex: counterMap && Object.prototype.hasOwnProperty.call(counterMap, kat.id_kategori)
+        ? Number(counterMap[kat.id_kategori]) : undefined,
+      lastTanggal: tglMap[kat.id_kategori] || '',
+      tahun: tahunForm,
+      bln2: tglVal.substring(5, 7) || '01',
+      gabfas: gabfasInput,
+      mode,
+      nomorInduk,
+      unit: AppState.sessionTim ? AppState.sessionTim.kode_unit : ''
+    };
+  }
 
-    document.getElementById('livePreviewNomor').textContent = formatted;
-    document.getElementById('livePreviewYearBadge').textContent = `Tahun ${tahun}`;
+  /**
+   * Pecah pola menjadi segmen. type:
+   *  - static : teks tetap (B-, 3316-, /)
+   *  - live   : nilai dari isian form (tahun, bulan, gabfas terpilih, unit, induk sisipan)
+   *  - sample : contoh saja, nilai pasti ditentukan server (nomor urut, huruf sisipan, gabfas kosong)
+   */
+  function buildNomorSegments(st) {
+    const parts = String(st.kat.pola_format || '').split(/(\{[A-Z0-9]+\})/g).filter((x) => x !== '');
+    const isSisipan = st.mode === 'SISIPAN';
+    const lastKnown = Number.isFinite(st.lastIndex);
+    const urut = isSisipan
+      ? (st.nomorInduk > 0 ? st.nomorInduk : 1)
+      : (lastKnown ? st.lastIndex + 1 : 1);
+    const urutLive = isSisipan ? st.nomorInduk > 0 : lastKnown;
+
+    return parts.map((part) => {
+      const m = part.match(/^\{([A-Z0-9]+)\}$/);
+      if (!m) return { text: part, type: 'static' };
+      switch (m[1]) {
+        case 'NO4': return { text: String(urut).padStart(4, '0'), type: urutLive ? 'live' : 'sample', token: m[1] };
+        case 'NO3': return { text: String(urut).padStart(3, '0'), type: urutLive ? 'live' : 'sample', token: m[1] };
+        case 'SISIPAN': return isSisipan ? { text: '.A', type: 'sample', token: m[1] } : { text: '', type: 'static', token: m[1] };
+        case 'UNIT': return st.unit ? { text: st.unit, type: 'live', token: m[1] } : { text: '33160', type: 'sample', token: m[1] };
+        case 'GABFAS': return st.gabfas ? { text: st.gabfas, type: 'live', token: m[1] } : { text: 'VS.300', type: 'sample', token: m[1] };
+        case 'BLN2': return { text: st.bln2, type: 'live', token: m[1] };
+        case 'TAHUN': return { text: st.tahun, type: 'live', token: m[1] };
+        default: return { text: part, type: 'static', token: m[1] };
+      }
+    });
+  }
+
+  function segmentsToHtml(segments) {
+    return segments.map((seg) => {
+      const t = escapeHtml(seg.text);
+      if (seg.type === 'live') return `<span class="nomor-seg live">${t}</span>`;
+      if (seg.type === 'sample') return `<span class="nomor-seg sample" title="Contoh — nilai pasti ditentukan server">${t}</span>`;
+      return t;
+    }).join('');
+  }
+
+  function segmentsToText(segments) {
+    return segments.map((seg) => seg.text).join('');
+  }
+
+  function polaToHtml(pola) {
+    return String(pola || '').split(/(\{[A-Z0-9]+\})/g).filter((x) => x !== '').map((part) => (
+      /^\{[A-Z0-9]+\}$/.test(part)
+        ? `<span class="nomor-token">${escapeHtml(part)}</span>`
+        : escapeHtml(part)
+    )).join('');
+  }
+
+  function getFormatView() {
+    return localStorage.getItem(SIMANSUR_CONFIG.STORAGE_KEYS.FORMAT_VIEW) === 'POLA' ? 'POLA' : 'CONTOH';
+  }
+
+  function setFormatView(view) {
+    localStorage.setItem(SIMANSUR_CONFIG.STORAGE_KEYS.FORMAT_VIEW, view === 'POLA' ? 'POLA' : 'CONTOH');
+    renderFormatInfoBox();
+  }
+
+  /** Kotak info di atas form: tampil Contoh (estimasi) atau Pola (placeholder). */
+  function renderFormatInfoBox() {
+    const st = readFormatState();
+    if (!st) return;
+
+    const view = getFormatView();
+    const codeEl = document.getElementById('genPolaBadge');
+    const legendEl = document.getElementById('genPolaLegend');
+    const modeLabel = document.getElementById('genFormatModeLabel');
+
+    document.querySelectorAll('[data-format-view]').forEach((btn) => {
+      const active = btn.getAttribute('data-format-view') === view;
+      btn.classList.toggle('active', active);
+      btn.setAttribute('aria-pressed', active ? 'true' : 'false');
+    });
+
+    if (view === 'POLA') {
+      modeLabel.textContent = 'Pola format baku';
+      codeEl.innerHTML = polaToHtml(st.kat.pola_format);
+      const used = [...new Set((String(st.kat.pola_format).match(/\{([A-Z0-9]+)\}/g) || []).map((t) => t.slice(1, -1)))];
+      legendEl.innerHTML = used
+        .map((t) => `<span class="nomor-token">{${escapeHtml(t)}}</span> ${escapeHtml(FORMAT_TOKEN_INFO[t] || '')}`)
+        .join(' &nbsp;·&nbsp; ');
+    } else {
+      modeLabel.textContent = 'Contoh nomor';
+      codeEl.innerHTML = segmentsToHtml(buildNomorSegments(st));
+      legendEl.innerHTML = '<span class="nomor-legend-dot live"></span>terisi dari form / data server &nbsp; <span class="nomor-legend-dot sample"></span>contoh, ditentukan server';
+    }
+  }
+
+  function updateLocalLivePreview() {
+    const st = readFormatState();
+    if (!st) return;
+
+    const segments = buildNomorSegments(st);
+    document.getElementById('livePreviewNomor').innerHTML = segmentsToHtml(segments);
+    document.getElementById('livePreviewYearBadge').textContent = `Tahun ${st.tahun}`;
 
     const metaEl = document.getElementById('livePreviewMeta');
-    if (modeBackdate === 'SISIPAN') {
-      metaEl.textContent = `Mode Sisipan Backdate pada nomor induk ${urutAngka}. Klik "Cek Indeks Terkini Server" untuk melihat huruf sisipan berikutnya (.A/.B/dst).`;
-    } else {
-      metaEl.textContent = `Format pola ${kat.sub_jenis}. Klik "Cek Indeks Terkini Server" untuk melihat nomor urut tepat sebelum generate.`;
+    const indukInput = document.getElementById('genNomorIndukInput');
+    const lastKnown = Number.isFinite(st.lastIndex);
+    if (indukInput) {
+      if (lastKnown && st.lastIndex > 0) indukInput.setAttribute('max', String(st.lastIndex));
+      else indukInput.removeAttribute('max');
     }
+
+    if (st.mode === 'SISIPAN') {
+      if (lastKnown && st.lastIndex === 0) {
+        metaEl.textContent = `Belum ada nomor ${st.kat.sub_jenis} pada tahun ${st.tahun}, sehingga belum ada yang bisa disisipi. Gunakan mode Normal.`;
+      } else if (lastKnown && st.nomorInduk > st.lastIndex) {
+        metaEl.textContent = `Nomor induk ${st.nomorInduk} melebihi nomor terakhir yang terbit (${st.lastIndex}). Pilih 1 s.d. ${st.lastIndex}.`;
+      } else if (st.nomorInduk > 0) {
+        metaEl.textContent = `Sisipan pada nomor induk ${st.nomorInduk}. Huruf sisipan (.A/.B/dst) ditentukan server; klik "Cek Indeks Terkini Server" untuk melihatnya.`;
+      } else {
+        metaEl.textContent = 'Isi nomor urut induk yang disisipi untuk melihat estimasi nomor sisipan.';
+      }
+    } else if (lastKnown) {
+      let msg = `Nomor berikutnya ${st.kat.sub_jenis} tahun ${st.tahun}: ${st.lastIndex + 1}. Ini estimasi; bisa bergeser bila tim lain mengambil nomor lebih dulu.`;
+      if (st.lastTanggal && st.tglVal < st.lastTanggal) {
+        msg += ` Tanggal surat lebih awal dari surat terakhir (${st.lastTanggal}), nomor akan ditandai backdate. Gunakan mode Sisipan bila ingin menyisip di antara nomor yang ada.`;
+      }
+      metaEl.textContent = msg;
+    } else {
+      metaEl.textContent = `Format ${st.kat.sub_jenis}. Memuat nomor terakhir dari server... Klik "Cek Indeks Terkini Server" untuk memastikan.`;
+    }
+
+    renderFormatInfoBox();
   }
 
   async function handleCheckServerPreview() {
@@ -794,7 +1040,7 @@
         nomor_induk_sisipan: nomorInduk
       });
 
-      document.getElementById('livePreviewNomor').textContent = res.data.preview_nomor;
+      document.getElementById('livePreviewNomor').innerHTML = `<span class="nomor-seg live">${escapeHtml(res.data.preview_nomor)}</span>`;
       document.getElementById('livePreviewMeta').innerHTML =
         `<span class="text-warning fw-semibold"><i class="bi bi-check2-circle me-1"></i>Indeks aktual dari server: urutan ke-${res.data.nomor_urut_angka}${res.data.kode_sisipan ? ' (sisipan .' + res.data.kode_sisipan + ')' : ''} tahun ${res.data.tahun}.</span>`;
     } catch (err) {
@@ -802,6 +1048,55 @@
     } finally {
       setButtonLoading(btn, false, '<i class="bi bi-eye me-1"></i> Cek Indeks Terkini Server');
     }
+  }
+
+  function newRequestId() {
+    if (window.crypto && typeof window.crypto.randomUUID === 'function') return window.crypto.randomUUID();
+    return 'r' + Date.now().toString(36) + Math.random().toString(36).slice(2, 10);
+  }
+
+  /** Id sama dipakai ulang selama isi permintaan identik (klik ganda / ulang setelah timeout). */
+  function getRequestIdFor(signatureObj) {
+    const sig = JSON.stringify(signatureObj);
+    if (AppState.requestSig !== sig || !AppState.requestId) {
+      AppState.requestSig = sig;
+      AppState.requestId = newRequestId();
+    }
+    return AppState.requestId;
+  }
+
+  /** Baris nama penerima batch + nama yang muncul lebih dari sekali (tanpa beda huruf besar/kecil). */
+  function analyzeBatchLines() {
+    const raw = document.getElementById('genPenerimaBatchTextarea').value.split('\n');
+    const lines = raw.map((l) => l.trim()).filter((l) => l.length > 0);
+    const seen = {};
+    const firstSpelling = {};
+    const dups = [];
+    lines.forEach((l) => {
+      const key = l.replace(/\s+/g, ' ').toLowerCase();
+      if (!firstSpelling[key]) firstSpelling[key] = l;
+      seen[key] = (seen[key] || 0) + 1;
+      if (seen[key] === 2) dups.push(firstSpelling[key]);
+    });
+    return { lines, dups };
+  }
+
+  function updateBatchInfo() {
+    const { lines, dups } = analyzeBatchLines();
+    const max = SIMANSUR_CONFIG.MAX_BATCH;
+    const badge = document.getElementById('batchCountBadge');
+    badge.textContent = `${lines.length} baris`;
+    badge.className = 'badge ' + (lines.length > max ? 'bg-danger' : 'bg-primary');
+
+    const warn = document.getElementById('batchDupWarning');
+    const msgs = [];
+    if (lines.length > max) msgs.push(`Melebihi batas ${max} baris per penerbitan.`);
+    if (dups.length > 0) {
+      const sample = dups.slice(0, 3).join(', ') + (dups.length > 3 ? `, +${dups.length - 3} lainnya` : '');
+      msgs.push(`${dups.length} nama muncul lebih dari sekali: ${sample}.`);
+    }
+    warn.textContent = msgs.join(' ');
+    warn.classList.toggle('d-none', msgs.length === 0);
   }
 
   async function handleGenerateNomorSubmit(e) {
@@ -827,13 +1122,17 @@
         Swal.fire('Daftar Kosong', 'Masukkan minimal 1 nama mitra/penerima pada mode Bulk/Batch.', 'warning');
         return;
       }
+      if (daftarPenerima.length > SIMANSUR_CONFIG.MAX_BATCH) {
+        Swal.fire('Terlalu Banyak', `Maksimal ${SIMANSUR_CONFIG.MAX_BATCH} nomor per penerbitan. Pecah daftar menjadi beberapa kali.`, 'warning');
+        return;
+      }
     } else {
       const singleVal = document.getElementById('genPenerimaSingleInput').value.trim();
       daftarPenerima = singleVal ? [singleVal] : [''];
     }
 
     if (kat && kat.butuh_gabfas && !kodeGabfas) {
-      Swal.fire('Kode Klasifikasi Wajib', `Sub-jenis ${kat.sub_jenis} wajib memilih Kode Klasifikasi Arsip.`, 'warning');
+      Swal.fire('Kode Klasifikasi Wajib', `Sub-jenis ${kat.sub_jenis} wajib memilih Kode Klasifikasi Arsip (Gabfas).`, 'warning');
       return;
     }
 
@@ -841,6 +1140,20 @@
       Swal.fire('Nomor Induk Wajib', 'Masukkan nomor urut induk yang akan disisipi pada mode Backdate Sisipan.', 'warning');
       return;
     }
+
+    const stCheck = readFormatState();
+    if (modeBackdate === 'SISIPAN' && stCheck && Number.isFinite(stCheck.lastIndex) && nomorIndukSisipan > stCheck.lastIndex) {
+      Swal.fire('Nomor Induk Tidak Valid', `Nomor terakhir yang terbit baru ${stCheck.lastIndex}. Pilih nomor induk 1 s.d. ${stCheck.lastIndex}.`, 'warning');
+      return;
+    }
+
+    const batchInfo = modeCount === 'BATCH' ? analyzeBatchLines() : { dups: [] };
+    const dupHtml = batchInfo.dups.length > 0
+      ? `<div class="mt-2 text-warning-emphasis"><strong>Perhatian:</strong> ${batchInfo.dups.length} nama muncul lebih dari sekali (${escapeHtml(batchInfo.dups.slice(0, 3).join(', '))}${batchInfo.dups.length > 3 ? ', ...' : ''}). Pastikan memang disengaja.</div>`
+      : '';
+
+    const stConfirm = readFormatState();
+    const previewConfirm = stConfirm ? segmentsToText(buildNomorSegments(stConfirm)) : '';
 
     const confirmRes = await Swal.fire({
       title: `Terbitkan ${daftarPenerima.length} Nomor Surat?`,
@@ -851,6 +1164,8 @@
           <div><strong>Tanggal Surat:</strong> ${escapeHtml(tanggalSurat)}</div>
           <div><strong>Mode:</strong> ${modeBackdate === 'SISIPAN' ? 'Sisipan Backdate (.' + nomorIndukSisipan + ')' : 'Normal'}</div>
           <div><strong>Perihal:</strong> ${escapeHtml(perihal)}</div>
+          ${previewConfirm ? `<div class="mt-2"><strong>Contoh nomor:</strong> <code>${escapeHtml(previewConfirm)}</code></div>` : ''}
+          ${dupHtml}
         </div>
       `,
       icon: 'question',
@@ -876,17 +1191,23 @@
         kode_gabfas: kodeGabfas,
         perihal: perihal,
         keterangan: keterangan,
-        daftar_penerima: daftarPenerima
+        daftar_penerima: daftarPenerima,
+        request_id: getRequestIdFor({
+          idKategori, tanggalSurat, modeBackdate, nomorIndukSisipan, kodeGabfas, perihal, keterangan, daftarPenerima
+        })
       });
+      AppState.requestId = null;
+      AppState.requestSig = null;
 
       AppState.lastGeneratedList = res.data || [];
       renderGeneratedResults(AppState.lastGeneratedList);
 
       document.getElementById('genPenerimaSingleInput').value = '';
       document.getElementById('genPenerimaBatchTextarea').value = '';
-      document.getElementById('batchCountBadge').textContent = '0 baris';
+      updateBatchInfo();
 
       await fetchLogsAndDashboard();
+      await fetchCounters(tanggalSurat.substring(0, 4), true);
 
       Swal.fire({
         icon: 'success',
@@ -924,7 +1245,8 @@
           </div>
         </div>
         <button type="button" class="btn btn-outline-success btn-sm flex-shrink-0 btn-copy-single-nomor"
-          data-nomor="${escapeAttr(item.nomor_surat_lengkap)}" title="Salin Nomor">
+          data-nomor="${escapeAttr(item.nomor_surat_lengkap)}" title="Salin Nomor"
+                aria-label="Salin nomor ${escapeAttr(item.nomor_surat_lengkap)}">
           <i class="bi bi-clipboard"></i>
         </button>
       </div>
@@ -1002,7 +1324,8 @@
         ? `<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 btn-open-upload"
              data-id="${escapeAttr(item.id_transaksi)}"
              data-nomor="${escapeAttr(item.nomor_surat_lengkap)}"
-             title="${item.status_arsip === 'TERARSIP' ? 'Ganti File Arsip' : 'Upload Arsip Digital'}">
+             title="${item.status_arsip === 'TERARSIP' ? 'Ganti File Arsip' : 'Upload Arsip Digital'}"
+             aria-label="${item.status_arsip === 'TERARSIP' ? 'Ganti file arsip' : 'Upload arsip digital'} untuk nomor ${escapeAttr(item.nomor_surat_lengkap)}">
              <i class="bi bi-cloud-upload"></i>
            </button>`
         : '';
@@ -1010,7 +1333,8 @@
       const editVoidBtnHtml = (!isVoid && isOwner)
         ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-open-edit"
              data-id="${escapeAttr(item.id_transaksi)}"
-             title="Edit Metadata / Batalkan Nomor">
+             title="Edit Metadata / Batalkan Nomor"
+             aria-label="Edit atau batalkan nomor ${escapeAttr(item.nomor_surat_lengkap)}">
              <i class="bi bi-pencil-square"></i>
            </button>`
         : '';
@@ -1022,7 +1346,8 @@
             <div class="d-flex align-items-center gap-1">
               <span class="font-monospace fw-bold text-primary nomor-surat-text">${escapeHtml(item.nomor_surat_lengkap)}</span>
               <button type="button" class="btn btn-link btn-sm p-0 text-secondary btn-copy-row-nomor"
-                data-nomor="${escapeAttr(item.nomor_surat_lengkap)}" title="Salin Nomor">
+                data-nomor="${escapeAttr(item.nomor_surat_lengkap)}" title="Salin Nomor"
+                aria-label="Salin nomor ${escapeAttr(item.nomor_surat_lengkap)}">
                 <i class="bi bi-clipboard"></i>
               </button>
             </div>
@@ -1383,11 +1708,31 @@
       });
     });
 
+    // Navigasi keyboard tablist (panah kiri/kanan, Home, End)
+    const tabBtns = Array.from(document.querySelectorAll('.segmented-tab-btn'));
+    tabBtns.forEach((tabBtn, idx) => {
+      tabBtn.addEventListener('keydown', (ev) => {
+        let target = -1;
+        if (ev.key === 'ArrowRight') target = (idx + 1) % tabBtns.length;
+        else if (ev.key === 'ArrowLeft') target = (idx - 1 + tabBtns.length) % tabBtns.length;
+        else if (ev.key === 'Home') target = 0;
+        else if (ev.key === 'End') target = tabBtns.length - 1;
+        if (target === -1) return;
+        ev.preventDefault();
+        tabBtns[target].focus();
+        switchKelompokTab(tabBtns[target].getAttribute('data-kelompok-tab'));
+      });
+    });
+
     // Topbar Filter Tahun & Tombol Sinkronkan
-    document.getElementById('globalYearSelect').addEventListener('change', fetchLogsAndDashboard);
+    document.getElementById('globalYearSelect').addEventListener('change', (e) => {
+      localStorage.setItem(SIMANSUR_CONFIG.STORAGE_KEYS.YEAR_FILTER, e.target.value);
+      fetchLogsAndDashboard();
+    });
     document.getElementById('refreshDataBtn').addEventListener('click', async () => {
       await loadMasterData(true);
       await fetchLogsAndDashboard();
+      await fetchCounters(currentFormYear(), true);
       Swal.fire({
         toast: true,
         position: 'top-end',
@@ -1399,7 +1744,10 @@
     });
 
     // Form Generator Events
-    document.getElementById('genTanggalInput').addEventListener('change', updateLocalLivePreview);
+    document.getElementById('genTanggalInput').addEventListener('change', () => {
+      updateLocalLivePreview();
+      fetchCounters(currentFormYear(), false);
+    });
     document.getElementById('genNomorIndukInput').addEventListener('input', updateLocalLivePreview);
 
     document.getElementById('genGabfasInput').addEventListener('input', (e) => {
@@ -1428,9 +1776,10 @@
       });
     });
 
-    document.getElementById('genPenerimaBatchTextarea').addEventListener('input', (e) => {
-      const lines = e.target.value.split('\n').map((l) => l.trim()).filter((l) => l.length > 0);
-      document.getElementById('batchCountBadge').textContent = `${lines.length} baris`;
+    document.getElementById('genPenerimaBatchTextarea').addEventListener('input', updateBatchInfo);
+
+    document.querySelectorAll('[data-format-view]').forEach((btn) => {
+      btn.addEventListener('click', () => setFormatView(btn.getAttribute('data-format-view')));
     });
 
     document.getElementById('btnPreviewServer').addEventListener('click', handleCheckServerPreview);

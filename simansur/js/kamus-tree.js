@@ -397,7 +397,7 @@ class KamusTreeManager {
     return `
       <div class="d-flex gap-1 flex-shrink-0">
         <button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 extra-small btn-copy-gabfas"
-          data-kode="${this.escapeAttr(item.kode_gabfas)}" title="Salin Kode">
+          data-kode="${this.escapeAttr(item.kode_gabfas)}" title="Salin Kode" aria-label="Salin kode ${this.escapeAttr(item.kode_gabfas)}">
           <i class="bi bi-clipboard"></i>
         </button>
         <button type="button" class="btn btn-outline-primary btn-sm py-0 px-2 extra-small btn-use-gabfas"

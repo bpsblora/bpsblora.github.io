@@ -18,8 +18,6 @@
 
   <!-- Custom CSS -->
   <link rel="stylesheet" href="css/style.css" />
-  <link rel="icon" type="image/x-icon" href="favicon.ico">
-
 </head>
 <body>
 
@@ -75,6 +73,7 @@
               id="togglePinVisibility"
               class="btn btn-outline-secondary border-start-0 bg-light"
               title="Tampilkan/Sembunyikan PIN"
+              aria-label="Tampilkan atau sembunyikan PIN"
             >
               <i class="bi bi-eye"></i>
             </button>
@@ -131,7 +130,7 @@
             <div class="brand-subtitle">BPS Kab. Blora • 3316</div>
           </div>
         </div>
-        <button type="button" id="sidebarCloseBtn" class="btn btn-sm text-white d-lg-none">
+        <button type="button" id="sidebarCloseBtn" class="btn btn-sm text-white d-lg-none" aria-label="Tutup menu">
           <i class="bi bi-x-lg"></i>
         </button>
       </div>
@@ -168,7 +167,7 @@
         </a>
         <a href="#kamus" class="nav-item-link" data-view="kamus">
           <i class="bi bi-diagram-3-fill"></i>
-          <span>Kamus Klasifikasi Arsip</span>
+          <span>Kamus Klasifikasi (Gabfas)</span>
         </a>
       </nav>
 
@@ -191,7 +190,7 @@
       <!-- TOP HEADER BAR -->
       <header class="topbar">
         <div class="d-flex align-items-center gap-3">
-          <button type="button" id="sidebarToggleBtn" class="btn btn-light border d-lg-none">
+          <button type="button" id="sidebarToggleBtn" class="btn btn-light border d-lg-none" aria-label="Buka menu">
             <i class="bi bi-list fs-5"></i>
           </button>
           <div>
@@ -207,14 +206,12 @@
             <span class="input-group-text bg-white fw-semibold text-secondary">
               <i class="bi bi-calendar3 me-1 text-primary"></i>Tahun
             </span>
-            <select id="globalYearSelect" class="form-select fw-semibold">
-              <option value="2027" selected>2027</option>
-              <option value="2026">2026</option>
+            <select id="globalYearSelect" class="form-select fw-semibold" aria-label="Tahun data">
               <option value="ALL">Semua</option>
             </select>
           </div>
 
-          <button type="button" id="refreshDataBtn" class="btn btn-sm btn-outline-primary" title="Muat Ulang Data">
+          <button type="button" id="refreshDataBtn" class="btn btn-sm btn-outline-primary" title="Muat Ulang Data" aria-label="Sinkronkan data">
             <i class="bi bi-arrow-clockwise"></i>
             <span class="d-none d-md-inline ms-1">Sinkronkan</span>
           </button>
@@ -299,7 +296,7 @@
                   <h3 class="h6 fw-bold mb-0">
                     <i class="bi bi-bar-chart-fill text-primary me-2"></i>Volume Nomor Surat per Tim Kerja
                   </h3>
-                  <span class="badge bg-light text-secondary border">TIM-00 s.d. TIM-09</span>
+                  <span id="chartTimRangeBadge" class="badge bg-light text-secondary border">Semua Tim</span>
                 </div>
                 <div class="card-body">
                   <div class="chart-container">
@@ -315,7 +312,7 @@
                   <h3 class="h6 fw-bold mb-0">
                     <i class="bi bi-pie-chart-fill text-primary me-2"></i>Proporsi per Kategori Naskah
                   </h3>
-                  <span class="badge bg-light text-secondary border">10 Kategori</span>
+                  <span id="chartKatCountBadge" class="badge bg-light text-secondary border">Kategori</span>
                 </div>
                 <div class="card-body">
                   <div class="chart-container">
@@ -385,6 +382,7 @@
             <button
               type="button"
               id="tabBtn-PPK"
+              aria-controls="subpanel-PPK"
               class="segmented-tab-btn active"
               role="tab"
               aria-selected="true"
@@ -395,12 +393,13 @@
                 <span class="tab-title">PPK (Kontrak &amp; PBJ)</span>
                 <span class="tab-desc">SPK, BAST Mitra, Pengadaan Barang &amp; Jasa</span>
               </span>
-              <span class="badge rounded-pill tab-count-badge">6 Jenis</span>
+              <span id="tabCount-PPK" class="badge rounded-pill tab-count-badge">– Jenis</span>
             </button>
 
             <button
               type="button"
               id="tabBtn-NaskahDinas"
+              aria-controls="subpanel-NaskahDinas"
               class="segmented-tab-btn"
               role="tab"
               aria-selected="false"
@@ -411,12 +410,13 @@
                 <span class="tab-title">Naskah Dinas (SK)</span>
                 <span class="tab-desc">Surat Keputusan Tim &amp; SK KPA</span>
               </span>
-              <span class="badge rounded-pill tab-count-badge">2 Jenis</span>
+              <span id="tabCount-NaskahDinas" class="badge rounded-pill tab-count-badge">– Jenis</span>
             </button>
 
             <button
               type="button"
               id="tabBtn-SuratTim"
+              aria-controls="subpanel-SuratTim"
               class="segmented-tab-btn"
               role="tab"
               aria-selected="false"
@@ -425,21 +425,21 @@
               <span class="tab-icon-box"><i class="bi bi-people-fill"></i></span>
               <span class="tab-text-group">
                 <span class="tab-title">Surat Tim</span>
-                <span class="tab-desc">Kegiatan Tim &amp; Form Permintaan (3316y)</span>
+                <span class="tab-desc">Kegiatan Tim &amp; Form Permintaan</span>
               </span>
-              <span class="badge rounded-pill tab-count-badge">2 Jenis</span>
+              <span id="tabCount-SuratTim" class="badge rounded-pill tab-count-badge">– Jenis</span>
             </button>
           </div>
 
           <!-- KONTEN SPESIFIK UNTUK TAB AKTIF (3 PANEL BERBEDA TANPA RELOAD) -->
           <div class="mb-3">
             <!-- Panel Tab 1: PPK (Default Active) -->
-            <div id="subpanel-PPK" class="subtab-content-panel">
+            <div id="subpanel-PPK" role="tabpanel" aria-labelledby="tabBtn-PPK" class="subtab-content-panel">
               <div class="card border-0 shadow-sm mb-3">
                 <div class="card-body p-3">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-bold small text-dark">
-                      <i class="bi bi-1-circle-fill text-primary me-1"></i> Pilih Sub-Kategori Dokumen PPK:
+                      <i class="bi bi-collection-fill text-primary me-1"></i> Pilih Sub-Kategori Dokumen PPK:
                     </span>
                     <span class="extra-small text-muted">Setiap sub-kategori memiliki nomor urut masing-masing</span>
                   </div>
@@ -449,14 +449,14 @@
             </div>
 
             <!-- Panel Tab 2: Naskah Dinas (Hidden by default) -->
-            <div id="subpanel-NaskahDinas" class="subtab-content-panel d-none">
+            <div id="subpanel-NaskahDinas" role="tabpanel" aria-labelledby="tabBtn-NaskahDinas" class="subtab-content-panel d-none">
               <div class="card border-0 shadow-sm mb-3">
                 <div class="card-body p-3">
                   <div class="d-flex justify-content-between align-items-center mb-2">
                     <span class="fw-bold small text-dark">
-                      <i class="bi bi-1-circle-fill text-primary me-1"></i> Pilih Jenis Naskah Dinas (Surat Keputusan):
+                      <i class="bi bi-collection-fill text-primary me-1"></i> Pilih Jenis Naskah Dinas (Surat Keputusan):
                     </span>
-                    <span class="badge bg-info-subtle text-info-emphasis extra-small">Tanpa Kode Klasifikasi</span>
+                    <span class="badge bg-info-subtle text-info-emphasis extra-small">Tanpa Kode Gabfas</span>
                   </div>
                   <div id="subjenisGrid-NaskahDinas" class="subjenis-pill-grid"></div>
                 </div>
@@ -464,12 +464,12 @@
             </div>
 
             <!-- Panel Tab 3: Surat Tim (Hidden by default) -->
-            <div id="subpanel-SuratTim" class="subtab-content-panel d-none">
+            <div id="subpanel-SuratTim" role="tabpanel" aria-labelledby="tabBtn-SuratTim" class="subtab-content-panel d-none">
               <div class="card border-0 shadow-sm mb-3">
                 <div class="card-body p-3">
                   <div class="d-flex flex-wrap justify-content-between align-items-center gap-2 mb-2">
                     <span class="fw-bold small text-dark">
-                      <i class="bi bi-1-circle-fill text-primary me-1"></i> Pilih Jenis Surat Tim:
+                      <i class="bi bi-collection-fill text-primary me-1"></i> Pilih Jenis Surat Tim:
                     </span>
                     <span class="extra-small text-primary fw-semibold">
                       <i class="bi bi-info-circle me-1"></i>Nomor urut berjalan bersama antar tim dengan kode unit <span id="subpanelTimUnit" class="font-monospace">33160</span>
@@ -498,16 +498,30 @@
                     <!-- Hidden state untuk kategori aktif dari segmented tab & subjenis card -->
                     <input type="hidden" id="genSelectedKategoriId" value="KAT-01" />
 
-                    <!-- Info Pola Format Terpilih -->
-                    <div class="alert alert-light border py-2 px-3 mb-3 d-flex flex-wrap align-items-center justify-content-between gap-2">
-                      <span class="extra-small text-muted">Pola Format Baku (<strong id="genSelectedSubjenisLabel">SPK Mitra Rutin</strong>):</span>
-                      <code id="genPolaBadge" class="fw-semibold text-primary">B-{4DigitNomor}/{KodeTim}/3316-SPK.R/{KodeKlasifikasiArsip}/{4DigitTahun}</code>
+                    <!-- Info Format Nomor Terpilih: toggle Contoh (estimasi) <-> Pola (placeholder) -->
+                    <div class="format-info-box mb-3">
+                      <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-2">
+                        <span class="extra-small text-muted">
+                          <span id="genFormatModeLabel">Contoh nomor</span> —
+                          <strong id="genSelectedSubjenisLabel">SPK Mitra Rutin</strong>
+                        </span>
+                        <div class="btn-group btn-group-sm format-view-toggle" role="group" aria-label="Tampilan format nomor">
+                          <button type="button" class="btn btn-outline-primary active" data-format-view="CONTOH" aria-pressed="true">
+                            <i class="bi bi-eye me-1"></i>Contoh
+                          </button>
+                          <button type="button" class="btn btn-outline-primary" data-format-view="POLA" aria-pressed="false">
+                            <i class="bi bi-braces me-1"></i>Pola
+                          </button>
+                        </div>
+                      </div>
+                      <code id="genPolaBadge" class="format-code d-block"></code>
+                      <div id="genPolaLegend" class="extra-small text-muted mt-2"></div>
                     </div>
 
-                    <!-- Kode Klasifikasi Arsip -->
+                    <!-- Kode Klasifikasi Gabfas -->
                     <div id="gabfasFieldWrapper" class="mb-3">
                       <label for="genGabfasInput" class="form-label fw-semibold small">
-                        2. Kode Klasifikasi Arsip <span class="text-danger">*</span>
+                        Kode Klasifikasi Arsip (Gabfas) <span class="text-danger">*</span>
                       </label>
                       <div class="input-group">
                         <input
@@ -537,13 +551,13 @@
                     <div class="row g-3 mb-3">
                       <div class="col-md-6">
                         <label for="genTanggalInput" class="form-label fw-semibold small">
-                          3. Tanggal Surat <span class="text-danger">*</span>
+                          Tanggal Surat <span class="text-danger">*</span>
                         </label>
                         <input type="date" id="genTanggalInput" class="form-control" required />
                       </div>
                       <div class="col-md-6">
                         <label for="genModeBackdateSelect" class="form-label fw-semibold small">
-                          4. Mode Penomoran
+                          Mode Penomoran
                         </label>
                         <select id="genModeBackdateSelect" class="form-select">
                           <option value="NORMAL">Normal (Urutan Indeks Berikutnya)</option>
@@ -581,7 +595,7 @@
                     <!-- Mode Penerbitan Satuan vs Batch/Bulk -->
                     <div class="mb-3">
                       <label class="form-label fw-semibold small d-block">
-                        5. Jumlah Penerbitan Nomor (Satuan / Bulk Massal)
+                        Jumlah Penerbitan Nomor
                       </label>
                       <div class="btn-group w-100" role="group">
                         <input type="radio" class="btn-check" name="modeGenerateCount" id="modeSingleRadio" value="SINGLE" checked />
@@ -624,14 +638,15 @@
                         placeholder="Tempel (paste) daftar nama mitra dari Excel di sini, satu nama per baris:&#10;A. Nurkholis Zakroni&#10;Anang Dwi Susanto&#10;Bita Riyanti"
                       ></textarea>
                       <div class="form-text extra-small">
-                        Mendukung penerbitan puluhan nomor SPK/BAST sekaligus dalam satu klik secara berurutan.
+                        Mendukung penerbitan puluhan nomor SPK/BAST sekaligus (maks. <span id="batchMaxLabel">200</span> per penerbitan).
                       </div>
+                      <div id="batchDupWarning" class="extra-small text-warning-emphasis mt-1 d-none" role="status"></div>
                     </div>
 
                     <!-- Perihal & Keterangan -->
                     <div class="mb-3">
                       <label for="genPerihalInput" class="form-label fw-semibold small">
-                        6. Perihal Surat / Nama Kegiatan <span class="text-danger">*</span>
+                        Perihal Surat / Nama Kegiatan <span class="text-danger">*</span>
                       </label>
                       <input
                         type="text"
@@ -644,7 +659,7 @@
 
                     <div class="mb-4">
                       <label for="genKeteranganInput" class="form-label fw-semibold small">
-                        7. Keterangan Tambahan <span class="text-muted fw-normal">(Opsional)</span>
+                        Keterangan Tambahan <span class="text-muted fw-normal">(Opsional)</span>
                       </label>
                       <input
                         type="text"
@@ -677,8 +692,12 @@
                     </span>
                     <span id="livePreviewYearBadge" class="badge bg-info text-dark extra-small">Tahun 2027</span>
                   </div>
-                  <div id="livePreviewNomor" class="preview-number-display my-3">
+                  <div id="livePreviewNomor" class="preview-number-display my-3" aria-live="polite">
                     B-0001/3316-SPK.R/VS.300/2027
+                  </div>
+                  <div class="extra-small text-white-50 mb-1">
+                    <span class="nomor-legend-dot live"></span>terisi dari form / data server
+                    <span class="nomor-legend-dot sample ms-2"></span>contoh, ditentukan server
                   </div>
                   <div id="livePreviewMeta" class="extra-small text-white-50">
                     Nomor urut final akan dikunci otomatis oleh server saat tombol Generate ditekan.
@@ -708,7 +727,7 @@
                   </h4>
                   <ul class="extra-small text-muted ps-3 mb-0">
                     <li class="mb-1">Setiap sub-jenis kategori memiliki <strong>indeks counter terpisah</strong> dan otomatis kembali ke <code>001</code> / <code>0001</code> saat ganti tahun.</li>
-                    <li class="mb-1">Kategori <strong>Kegiatan Tim</strong> &amp; <strong>Form Permintaan</strong> berbagi urutan global antar seluruh tim, dibedakan oleh kode unit <code>3316y</code>.</li>
+                    <li class="mb-1">Kategori <strong>Kegiatan Tim</strong> &amp; <strong>Form Permintaan</strong> berbagi urutan global antar seluruh tim, dibedakan oleh kode unit tim masing-masing (contoh: <code>33160</code>).</li>
                     <li>Untuk surat tanggal mundur di antara nomor yang sudah terbit, gunakan mode <strong>Backdate Sisipan Bertitik</strong>.</li>
                   </ul>
                 </div>
@@ -784,7 +803,7 @@
                       class="form-control"
                       placeholder="Cari nomor, perihal, mitra..."
                     />
-                    <button type="button" id="btnResetFilter" class="btn btn-outline-secondary" title="Reset Filter">
+                    <button type="button" id="btnResetFilter" class="btn btn-outline-secondary" title="Reset Filter" aria-label="Reset filter">
                       <i class="bi bi-x-lg"></i>
                     </button>
                   </div>
@@ -869,7 +888,7 @@
 
             <div class="card-body p-3 p-md-4">
               <div id="kamusTreeContainer" class="kamus-tree-wrapper">
-                <div class="text-center text-muted py-5">Memuat struktur pohon Kamus Klasifikasi Arsip...</div>
+                <div class="text-center text-muted py-5">Memuat struktur pohon Kamus Gabfas...</div>
               </div>
             </div>
           </div>
@@ -880,14 +899,14 @@
   </div>
 
   <!-- ===================================================================== -->
-  <!-- MODAL 1: PICKER TREE KAMUS KLASIFIKASI ARSIP DARI FORM GENERATOR      -->
+  <!-- MODAL 1: PICKER TREE KAMUS GABFAS DARI FORM GENERATOR                 -->
   <!-- ===================================================================== -->
   <div class="modal fade" id="modalKamusPicker" tabindex="-1" aria-labelledby="modalKamusPickerLabel" aria-hidden="true">
     <div class="modal-dialog modal-lg modal-dialog-scrollable">
       <div class="modal-content">
         <div class="modal-header bg-bps-navy text-white">
           <h5 class="modal-title h6 fw-bold" id="modalKamusPickerLabel">
-            <i class="bi bi-diagram-3-fill me-2"></i>Pilih Kode Klasifikasi Arsip
+            <i class="bi bi-diagram-3-fill me-2"></i>Pilih Kode Klasifikasi Arsip (Kamus Gabfas)
           </h5>
           <button type="button" class="btn-close btn-close-white" data-bs-dismiss="modal" aria-label="Tutup"></button>
         </div>

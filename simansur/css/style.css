@@ -467,7 +467,7 @@ body {
 }
 
 /* ==========================================================================
-   KAMUS KLASIFIKASI ARSIP MULTI-LEVEL TREE VIEW (5 LEVELS)
+   KAMUS GABFAS MULTI-LEVEL TREE VIEW (5 LEVELS)
    ========================================================================== */
 .kamus-tree-wrapper {
   border: 1px solid var(--bps-border);
@@ -706,4 +706,68 @@ body {
   .segmented-tabs-wrapper {
     grid-template-columns: 1fr;
   }
+}
+
+
+/* ==========================================================================
+   FORMAT NOMOR: TOGGLE CONTOH <-> POLA, SEGMEN LIVE / SAMPLE
+   ========================================================================== */
+.format-info-box {
+  background-color: #f8fafc;
+  border: 1px solid var(--bps-border);
+  border-radius: 0.6rem;
+  padding: 0.7rem 0.9rem;
+}
+
+.format-info-box .format-code {
+  font-family: 'JetBrains Mono', monospace;
+  font-size: 0.95rem;
+  font-weight: 600;
+  color: var(--bps-navy);
+  background: #ffffff;
+  border: 1px solid var(--bps-border);
+  border-radius: 0.45rem;
+  padding: 0.5rem 0.7rem;
+  word-break: break-all;
+}
+
+.format-view-toggle .btn {
+  font-size: 0.75rem;
+  padding: 0.15rem 0.6rem;
+}
+
+.nomor-seg.live { font-weight: 700; color: var(--bps-blue); }
+.nomor-seg.sample {
+  opacity: 0.7;
+  border-bottom: 1px dashed currentColor;
+  cursor: help;
+}
+
+.preview-number-display .nomor-seg.live { color: #fef08a; }
+.preview-number-display .nomor-seg.sample { color: #fde68a; opacity: 0.6; }
+
+.nomor-token {
+  font-family: 'JetBrains Mono', monospace;
+  background-color: var(--bps-sky);
+  color: var(--bps-blue);
+  border-radius: 0.3rem;
+  padding: 0 0.3rem;
+  font-weight: 600;
+}
+
+.nomor-legend-dot {
+  display: inline-block;
+  width: 0.6rem;
+  height: 0.6rem;
+  border-radius: 50%;
+  margin-right: 0.3rem;
+  vertical-align: middle;
+}
+.nomor-legend-dot.live { background-color: var(--bps-blue); }
+.nomor-legend-dot.sample { border: 1px dashed #64748b; }
+.preview-card .nomor-legend-dot.live { background-color: #fef08a; }
+.preview-card .nomor-legend-dot.sample { border-color: rgba(255, 255, 255, 0.7); }
+
+@media (prefers-reduced-motion: reduce) {
+  * { transition: none !important; animation: none !important; }
 }
