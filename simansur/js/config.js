@@ -10,7 +10,7 @@ const SIMANSUR_CONFIG = {
   INSTANSI: 'BPS Kabupaten Blora',
 
   // Tempel URL Web App Google Apps Script (/exec) hasil Deploy Anda di sini:
-  DEFAULT_GAS_URL: 'https://script.google.com/macros/s/AKfycbxM8dlhRRPmeQElJyshNMyjiZhjFKIrCU4KjUQ2SWCxVkFKbT0QzpmSe1MzIy015sgB/exec',
+  DEFAULT_GAS_URL: 'https://script.google.com/macros/s/AKfycbz6aNva9Jy7tEDDTirxJ2PTTeLTGomFkVC_Sy3jFE5wBy3e7i1jo1KbibcL4Z-RIg6e/exec',
 
   STORAGE_KEYS: {
     GAS_URL: 'simansur_3316_gas_url',
