@@ -38,7 +38,9 @@
     counters: {},      // { '2027': { 'KAT-01': 12, ... } } indeks terakhir dari server
     lastTanggal: {},   // { '2027': { 'KAT-01': '2027-03-02', ... } }
     requestId: null,   // id anti-duplikat untuk penerbitan nomor
-    requestSig: null
+    requestSig: null,
+    autoResolve: null, // hasil pencarian nomor terdekat (mode otomatis, tanggal mundur)
+    resolveInFlight: null
   };
 
   const kamusTree = new KamusTreeManager();
@@ -266,35 +268,12 @@
     sel.value = pick || uniq[0];
   }
 
-  /** Badge yang dulu hardcode kini dihitung dari data master. */
-  function updateDynamicCounts() {
-    const tabIds = { 'PPK': 'tabCount-PPK', 'Naskah Dinas': 'tabCount-NaskahDinas', 'Surat Tim': 'tabCount-SuratTim' };
-    Object.keys(tabIds).forEach((kelompok) => {
-      const el = document.getElementById(tabIds[kelompok]);
-      if (el) el.textContent = `${AppState.kategoriList.filter((k) => k.kelompok === kelompok).length} Jenis`;
-    });
-
-    const katBadge = document.getElementById('chartKatCountBadge');
-    if (katBadge) katBadge.textContent = `${AppState.kategoriList.length} Kategori`;
-
-    const timBadge = document.getElementById('chartTimRangeBadge');
-    if (timBadge) {
-      const list = AppState.timList;
-      timBadge.textContent = list.length === 0 ? 'Semua Tim'
-        : (list.length === 1 ? list[0].kode_tim : `${list[0].kode_tim} s.d. ${list[list.length - 1].kode_tim}`);
-    }
-  }
-
   function updateServerBadge(isOnline) {
     const badge = document.getElementById('serverStatusBadge');
     if (!badge) return;
-    if (isOnline) {
-      badge.className = 'badge bg-success-subtle text-success-emphasis extra-small';
-      badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i>Terhubung';
-    } else {
-      badge.className = 'badge bg-danger-subtle text-danger-emphasis extra-small';
-      badge.innerHTML = '<i class="bi bi-circle-fill me-1" style="font-size: 0.5rem;"></i>Offline / Cek URL';
-    }
+    badge.innerHTML = isOnline
+      ? '<i class="bi bi-circle-fill text-success me-1" style="font-size: 0.5rem;"></i>Terhubung'
+      : '<i class="bi bi-circle-fill text-danger me-1" style="font-size: 0.5rem;"></i>Offline — cek URL';
   }
 
   function populateTimDropdowns() {
@@ -316,7 +295,6 @@
       });
       filterTimSelect.innerHTML = fOpts;
     }
-    updateDynamicCounts();
   }
 
   function populateKategoriDropdowns() {
@@ -366,7 +344,6 @@
       selectSubKategori(activeKatId);
     }
 
-    document.getElementById('activeGeneratorFormTitle').textContent = `Detail Permintaan Nomor — ${kelompokName}`;
   }
 
   function renderAllSubjenisPillGrids() {
@@ -417,7 +394,6 @@
     });
 
     // Set state awal tab default (PPK)
-    updateDynamicCounts();
     switchKelompokTab(AppState.activeKelompokTab);
   }
 
@@ -550,10 +526,6 @@
     document.getElementById('sidebarTimName').textContent = `${tim.kode_tim} • ${tim.nama_tim}`;
     document.getElementById('sidebarKetuaName').textContent = tim.nama_ketua || 'Ketua Tim';
     document.getElementById('sidebarKodeUnit').textContent = tim.kode_unit;
-    document.getElementById('genTimIndicator').textContent = `${tim.kode_tim} (${tim.kode_unit})`;
-
-    const subpanelTimUnit = document.getElementById('subpanelTimUnit');
-    if (subpanelTimUnit) subpanelTimUnit.textContent = tim.kode_unit;
 
     updateLocalLivePreview();
     fetchLogsAndDashboard();
@@ -593,7 +565,6 @@
 
     const meta = SIMANSUR_CONFIG.VIEW_META[viewName];
     document.getElementById('pageTitle').textContent = meta.title;
-    document.getElementById('pageSubtitle').textContent = meta.subtitle;
 
     closeMobileSidebar();
 
@@ -629,9 +600,8 @@
     if (tbody) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" class="text-center py-5 text-muted">
-            <div class="spinner-border spinner-border-sm text-primary me-2" role="status"></div>
-            Memuat data buku agenda dari Google Sheets...
+          <td colspan="7" class="p-0">
+            <div class="skeleton-rows" aria-label="Memuat data"><span></span><span></span><span></span><span></span></div>
           </td>
         </tr>
       `;
@@ -860,6 +830,14 @@
     TAHUN: 'tahun surat'
   };
 
+  const BULAN_ID = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+
+  function formatTanggalID(iso) {
+    const m = String(iso || '').match(/^(\d{4})-(\d{2})-(\d{2})/);
+    if (!m) return String(iso || '');
+    return `${Number(m[3])} ${BULAN_ID[Number(m[2]) - 1]} ${m[1]}`;
+  }
+
   /** Ambil nilai form yang memengaruhi format nomor. */
   function readFormatState() {
     const idKat = document.getElementById('genSelectedKategoriId').value;
@@ -868,19 +846,29 @@
 
     const tglVal = document.getElementById('genTanggalInput').value || todayLocalISO();
     const gabfasInput = (document.getElementById('genGabfasInput').value || '').trim().toUpperCase();
-    const mode = document.getElementById('genModeBackdateSelect').value;
+    const mode = document.getElementById('genModeBackdateSelect').value || 'AUTO';
     const nomorInduk = Number(document.getElementById('genNomorIndukInput').value || 0);
 
     const tahunForm = tglVal.substring(0, 4) || SIMANSUR_CONFIG.DEFAULT_YEAR;
     const counterMap = AppState.counters[tahunForm];
     const tglMap = AppState.lastTanggal[tahunForm] || {};
+    const lastIndex = counterMap && Object.prototype.hasOwnProperty.call(counterMap, kat.id_kategori)
+      ? Number(counterMap[kat.id_kategori]) : undefined;
+    const lastTanggal = tglMap[kat.id_kategori] || '';
+    const isBackdate = !!lastTanggal && tglVal < lastTanggal;
+
+    const resolveKey = `${kat.id_kategori}|${tglVal}|${lastIndex}|${lastTanggal}`;
+    const resolve = (mode === 'AUTO' && isBackdate && AppState.autoResolve && AppState.autoResolve.key === resolveKey)
+      ? AppState.autoResolve : null;
 
     return {
       kat,
       tglVal,
-      lastIndex: counterMap && Object.prototype.hasOwnProperty.call(counterMap, kat.id_kategori)
-        ? Number(counterMap[kat.id_kategori]) : undefined,
-      lastTanggal: tglMap[kat.id_kategori] || '',
+      lastIndex,
+      lastTanggal,
+      isBackdate,
+      resolve,
+      resolveKey,
       tahun: tahunForm,
       bln2: tglVal.substring(5, 7) || '01',
       gabfas: gabfasInput,
@@ -891,19 +879,42 @@
   }
 
   /**
+   * Mode penomoran yang benar-benar berlaku:
+   *  - AUTO + tanggal mundur -> hasil pencarian server (sisipan di nomor terdekat), pending selama menunggu
+   *  - SISIPAN manual -> sesuai isian nomor induk
+   *  - selain itu -> nomor baru
+   */
+  function effectiveNumbering(st) {
+    if (st.mode === 'SISIPAN') {
+      return { mode: 'SISIPAN', induk: st.nomorInduk, suffix: '', manual: true };
+    }
+    if (st.mode === 'AUTO' && st.isBackdate) {
+      if (!st.resolve) return { mode: 'NORMAL', induk: 0, suffix: '', pending: true };
+      if (st.resolve.error) return { mode: 'NORMAL', induk: 0, suffix: '', failed: true };
+      const d = st.resolve.data || {};
+      if (d.mode_efektif === 'SISIPAN' && d.nomor_induk > 0) {
+        return { mode: 'SISIPAN', induk: d.nomor_induk, suffix: d.kode_sisipan || '', tanggalInduk: d.tanggal_induk, auto: true };
+      }
+      return { mode: 'NORMAL', induk: 0, suffix: '', note: d.catatan || '' };
+    }
+    return { mode: 'NORMAL', induk: 0, suffix: '' };
+  }
+
+  /**
    * Pecah pola menjadi segmen. type:
    *  - static : teks tetap (B-, 3316-, /)
-   *  - live   : nilai dari isian form (tahun, bulan, gabfas terpilih, unit, induk sisipan)
-   *  - sample : contoh saja, nilai pasti ditentukan server (nomor urut, huruf sisipan, gabfas kosong)
+   *  - live   : nilai dari isian form / data server (tahun, bulan, gabfas terpilih, unit, nomor)
+   *  - sample : contoh saja (gabfas belum dipilih, huruf sisipan manual, nomor belum termuat)
    */
   function buildNomorSegments(st) {
+    const eff = effectiveNumbering(st);
     const parts = String(st.kat.pola_format || '').split(/(\{[A-Z0-9]+\})/g).filter((x) => x !== '');
-    const isSisipan = st.mode === 'SISIPAN';
+    const isSisipan = eff.mode === 'SISIPAN';
     const lastKnown = Number.isFinite(st.lastIndex);
     const urut = isSisipan
-      ? (st.nomorInduk > 0 ? st.nomorInduk : 1)
+      ? (eff.induk > 0 ? eff.induk : 1)
       : (lastKnown ? st.lastIndex + 1 : 1);
-    const urutLive = isSisipan ? st.nomorInduk > 0 : lastKnown;
+    const urutLive = !eff.pending && (isSisipan ? eff.induk > 0 : lastKnown);
 
     return parts.map((part) => {
       const m = part.match(/^\{([A-Z0-9]+)\}$/);
@@ -911,7 +922,11 @@
       switch (m[1]) {
         case 'NO4': return { text: String(urut).padStart(4, '0'), type: urutLive ? 'live' : 'sample', token: m[1] };
         case 'NO3': return { text: String(urut).padStart(3, '0'), type: urutLive ? 'live' : 'sample', token: m[1] };
-        case 'SISIPAN': return isSisipan ? { text: '.A', type: 'sample', token: m[1] } : { text: '', type: 'static', token: m[1] };
+        case 'SISIPAN':
+          if (!isSisipan) return { text: '', type: 'static', token: m[1] };
+          return eff.suffix
+            ? { text: '.' + eff.suffix, type: 'live', token: m[1] }
+            : { text: '.A', type: 'sample', token: m[1] };
         case 'UNIT': return st.unit ? { text: st.unit, type: 'live', token: m[1] } : { text: '33160', type: 'sample', token: m[1] };
         case 'GABFAS': return st.gabfas ? { text: st.gabfas, type: 'live', token: m[1] } : { text: 'VS.300', type: 'sample', token: m[1] };
         case 'BLN2': return { text: st.bln2, type: 'live', token: m[1] };
@@ -948,18 +963,16 @@
 
   function setFormatView(view) {
     localStorage.setItem(SIMANSUR_CONFIG.STORAGE_KEYS.FORMAT_VIEW, view === 'POLA' ? 'POLA' : 'CONTOH');
-    renderFormatInfoBox();
+    const st = readFormatState();
+    if (st) renderFormatView(st);
   }
 
-  /** Kotak info di atas form: tampil Contoh (estimasi) atau Pola (placeholder). */
-  function renderFormatInfoBox() {
-    const st = readFormatState();
-    if (!st) return;
-
+  /** Kartu preview: tampil Contoh (estimasi nomor) atau Pola (placeholder). */
+  function renderFormatView(st) {
     const view = getFormatView();
-    const codeEl = document.getElementById('genPolaBadge');
+    const nomorEl = document.getElementById('livePreviewNomor');
+    const polaEl = document.getElementById('livePreviewPola');
     const legendEl = document.getElementById('genPolaLegend');
-    const modeLabel = document.getElementById('genFormatModeLabel');
 
     document.querySelectorAll('[data-format-view]').forEach((btn) => {
       const active = btn.getAttribute('data-format-view') === view;
@@ -968,17 +981,74 @@
     });
 
     if (view === 'POLA') {
-      modeLabel.textContent = 'Pola format baku';
-      codeEl.innerHTML = polaToHtml(st.kat.pola_format);
+      nomorEl.classList.add('d-none');
+      polaEl.classList.remove('d-none');
+      polaEl.innerHTML = polaToHtml(st.kat.pola_format);
       const used = [...new Set((String(st.kat.pola_format).match(/\{([A-Z0-9]+)\}/g) || []).map((t) => t.slice(1, -1)))];
       legendEl.innerHTML = used
         .map((t) => `<span class="nomor-token">{${escapeHtml(t)}}</span> ${escapeHtml(FORMAT_TOKEN_INFO[t] || '')}`)
         .join(' &nbsp;·&nbsp; ');
     } else {
-      modeLabel.textContent = 'Contoh nomor';
-      codeEl.innerHTML = segmentsToHtml(buildNomorSegments(st));
-      legendEl.innerHTML = '<span class="nomor-legend-dot live"></span>terisi dari form / data server &nbsp; <span class="nomor-legend-dot sample"></span>contoh, ditentukan server';
+      polaEl.classList.add('d-none');
+      nomorEl.classList.remove('d-none');
+      legendEl.innerHTML = '<span class="nomor-legend-dot live"></span>terisi &nbsp; <span class="nomor-legend-dot sample"></span>contoh';
     }
+  }
+
+  /** Pemberitahuan di bawah tanggal: kapan nomor akan disisipkan (tanggal mundur). */
+  function renderBackdateNotice(st) {
+    const el = document.getElementById('backdateNotice');
+    if (!el) return;
+    const eff = effectiveNumbering(st);
+    const ubah = ' <button type="button" class="btn btn-link btn-sm p-0 align-baseline" data-open-advanced>Ubah</button>';
+    let html = '';
+
+    if (st.mode === 'AUTO' && st.isBackdate) {
+      const lastTxt = formatTanggalID(st.lastTanggal);
+      if (eff.pending) {
+        html = `<i class="bi bi-hourglass-split me-1"></i>Tanggal lebih awal dari surat terakhir (${escapeHtml(lastTxt)}). Mencari nomor terdekat…`;
+      } else if (eff.failed) {
+        html = '<i class="bi bi-exclamation-triangle me-1"></i>Tanggal lebih awal dari surat terakhir, tetapi nomor terdekat belum bisa dicari. Server akan menentukannya saat nomor diambil.';
+      } else if (eff.mode === 'SISIPAN') {
+        const induk = String(eff.induk).padStart(st.kat.digit_urut || 4, '0');
+        html = `<i class="bi bi-signpost-split me-1"></i>Tanggal lebih awal dari surat terakhir (${escapeHtml(lastTxt)}). `
+          + `Nomor disisipkan setelah <strong>${escapeHtml(induk)}</strong> (${escapeHtml(formatTanggalID(eff.tanggalInduk))}), akhirannya <strong>.${escapeHtml(eff.suffix)}</strong>.${ubah}`;
+      } else {
+        html = `<i class="bi bi-info-circle me-1"></i>${escapeHtml(eff.note || 'Belum ada nomor bertanggal sebelum ini, jadi memakai nomor baru (ditandai backdate).')}${ubah}`;
+      }
+    } else if (st.mode === 'NORMAL' && st.isBackdate) {
+      html = `<i class="bi bi-info-circle me-1"></i>Tanggal lebih awal dari surat terakhir; nomor baru akan ditandai backdate.${ubah}`;
+    }
+
+    el.innerHTML = html;
+    el.classList.toggle('d-none', !html);
+  }
+
+  /** Cari nomor terdekat di server bila AUTO + tanggal mundur (ditunda sebentar agar tidak berondong saat mengetik tanggal). */
+  let autoResolveTimer = null;
+  function scheduleAutoResolve(st) {
+    if (!(st.mode === 'AUTO' && st.isBackdate) || st.resolve) return;
+    if (AppState.resolveInFlight === st.resolveKey || !AppState.sessionTim) return;
+
+    clearTimeout(autoResolveTimer);
+    autoResolveTimer = setTimeout(async () => {
+      const key = st.resolveKey;
+      AppState.resolveInFlight = key;
+      try {
+        const res = await apiGet('previewNomor', {
+          id_kategori: st.kat.id_kategori,
+          tanggal_surat: st.tglVal,
+          kode_gabfas: st.gabfas || 'VS.300',
+          mode_backdate: 'AUTO'
+        });
+        AppState.autoResolve = { key, data: res.data };
+      } catch (err) {
+        AppState.autoResolve = { key, error: true };
+      } finally {
+        AppState.resolveInFlight = null;
+        updateLocalLivePreview();
+      }
+    }, 250);
   }
 
   function updateLocalLivePreview() {
@@ -987,8 +1057,8 @@
 
     const segments = buildNomorSegments(st);
     document.getElementById('livePreviewNomor').innerHTML = segmentsToHtml(segments);
-    document.getElementById('livePreviewYearBadge').textContent = `Tahun ${st.tahun}`;
 
+    const eff = effectiveNumbering(st);
     const metaEl = document.getElementById('livePreviewMeta');
     const indukInput = document.getElementById('genNomorIndukInput');
     const lastKnown = Number.isFinite(st.lastIndex);
@@ -999,25 +1069,25 @@
 
     if (st.mode === 'SISIPAN') {
       if (lastKnown && st.lastIndex === 0) {
-        metaEl.textContent = `Belum ada nomor ${st.kat.sub_jenis} pada tahun ${st.tahun}, sehingga belum ada yang bisa disisipi. Gunakan mode Normal.`;
+        metaEl.textContent = `Belum ada nomor ${st.kat.sub_jenis} pada tahun ${st.tahun}, jadi belum ada yang bisa disisipi.`;
       } else if (lastKnown && st.nomorInduk > st.lastIndex) {
-        metaEl.textContent = `Nomor induk ${st.nomorInduk} melebihi nomor terakhir yang terbit (${st.lastIndex}). Pilih 1 s.d. ${st.lastIndex}.`;
+        metaEl.textContent = `Nomor induk ${st.nomorInduk} melebihi nomor terakhir (${st.lastIndex}). Pilih 1 s.d. ${st.lastIndex}.`;
       } else if (st.nomorInduk > 0) {
-        metaEl.textContent = `Sisipan pada nomor induk ${st.nomorInduk}. Huruf sisipan (.A/.B/dst) ditentukan server; klik "Cek Indeks Terkini Server" untuk melihatnya.`;
+        metaEl.textContent = 'Huruf sisipan (.A/.B/dst) ditentukan server; tekan ikon segarkan untuk melihatnya.';
       } else {
-        metaEl.textContent = 'Isi nomor urut induk yang disisipi untuk melihat estimasi nomor sisipan.';
+        metaEl.textContent = 'Isi nomor induk yang disisipi.';
       }
+    } else if (eff.mode === 'SISIPAN') {
+      metaEl.textContent = 'Huruf sisipan bisa bergeser bila ada sisipan lain yang terbit lebih dulu.';
     } else if (lastKnown) {
-      let msg = `Nomor berikutnya ${st.kat.sub_jenis} tahun ${st.tahun}: ${st.lastIndex + 1}. Ini estimasi; bisa bergeser bila tim lain mengambil nomor lebih dulu.`;
-      if (st.lastTanggal && st.tglVal < st.lastTanggal) {
-        msg += ` Tanggal surat lebih awal dari surat terakhir (${st.lastTanggal}), nomor akan ditandai backdate. Gunakan mode Sisipan bila ingin menyisip di antara nomor yang ada.`;
-      }
-      metaEl.textContent = msg;
+      metaEl.textContent = 'Estimasi; bisa bergeser bila tim lain mengambil nomor lebih dulu.';
     } else {
-      metaEl.textContent = `Format ${st.kat.sub_jenis}. Memuat nomor terakhir dari server... Klik "Cek Indeks Terkini Server" untuk memastikan.`;
+      metaEl.textContent = 'Memuat nomor terakhir dari server…';
     }
 
-    renderFormatInfoBox();
+    renderFormatView(st);
+    renderBackdateNotice(st);
+    scheduleAutoResolve(st);
   }
 
   async function handleCheckServerPreview() {
@@ -1029,7 +1099,7 @@
     const nomorInduk = document.getElementById('genNomorIndukInput').value || 0;
     const kodeTim = AppState.sessionTim ? AppState.sessionTim.kode_tim : 'TIM-00';
 
-    setButtonLoading(btn, true, 'Mengecek...');
+    setButtonLoading(btn, true, '');
     try {
       const res = await apiGet('previewNomor', {
         id_kategori: idKat,
@@ -1040,13 +1110,14 @@
         nomor_induk_sisipan: nomorInduk
       });
 
+      await fetchCounters(res.data.tahun, true);
       document.getElementById('livePreviewNomor').innerHTML = `<span class="nomor-seg live">${escapeHtml(res.data.preview_nomor)}</span>`;
       document.getElementById('livePreviewMeta').innerHTML =
-        `<span class="text-warning fw-semibold"><i class="bi bi-check2-circle me-1"></i>Indeks aktual dari server: urutan ke-${res.data.nomor_urut_angka}${res.data.kode_sisipan ? ' (sisipan .' + res.data.kode_sisipan + ')' : ''} tahun ${res.data.tahun}.</span>`;
+        `<span class="text-warning fw-semibold"><i class="bi bi-check2-circle me-1"></i>Dari server: urutan ke-${res.data.nomor_urut_angka}${res.data.kode_sisipan ? ' (sisipan .' + res.data.kode_sisipan + ')' : ''}, tahun ${res.data.tahun}.</span>`;
     } catch (err) {
       Swal.fire('Gagal Cek Preview', err.message, 'error');
     } finally {
-      setButtonLoading(btn, false, '<i class="bi bi-eye me-1"></i> Cek Indeks Terkini Server');
+      setButtonLoading(btn, false, '<i class="bi bi-arrow-repeat"></i>');
     }
   }
 
@@ -1137,7 +1208,7 @@
     }
 
     if (modeBackdate === 'SISIPAN' && nomorIndukSisipan <= 0) {
-      Swal.fire('Nomor Induk Wajib', 'Masukkan nomor urut induk yang akan disisipi pada mode Backdate Sisipan.', 'warning');
+      Swal.fire('Nomor Induk Wajib', 'Masukkan nomor induk yang akan disisipi (Opsi lanjutan).', 'warning');
       return;
     }
 
@@ -1155,14 +1226,21 @@
     const stConfirm = readFormatState();
     const previewConfirm = stConfirm ? segmentsToText(buildNomorSegments(stConfirm)) : '';
 
-    const confirmRes = await Swal.fire({
-      title: `Terbitkan ${daftarPenerima.length} Nomor Surat?`,
+    // Konfirmasi hanya untuk kasus yang tidak biasa: banyak nomor, sisipan, atau tanggal mundur.
+    const effConfirm = stConfirm ? effectiveNumbering(stConfirm) : { mode: 'NORMAL' };
+    const perluKonfirmasi = daftarPenerima.length > 1
+      || modeBackdate === 'SISIPAN'
+      || effConfirm.mode === 'SISIPAN'
+      || (stConfirm && stConfirm.isBackdate);
+
+    const confirmRes = perluKonfirmasi ? await Swal.fire({
+      title: `Ambil ${daftarPenerima.length} Nomor Surat?`,
       html: `
         <div class="text-start small">
           <div><strong>Tim Pengambil:</strong> ${escapeHtml(AppState.sessionTim.kode_tim)} - ${escapeHtml(AppState.sessionTim.nama_tim)}</div>
           <div><strong>Kategori:</strong> [${escapeHtml(kat ? kat.kelompok : '')}] ${escapeHtml(kat ? kat.sub_jenis : idKategori)}</div>
           <div><strong>Tanggal Surat:</strong> ${escapeHtml(tanggalSurat)}</div>
-          <div><strong>Mode:</strong> ${modeBackdate === 'SISIPAN' ? 'Sisipan Backdate (.' + nomorIndukSisipan + ')' : 'Normal'}</div>
+          ${effConfirm.mode === 'SISIPAN' ? `<div><strong>Disisipkan setelah nomor:</strong> ${escapeHtml(String(effConfirm.induk || nomorIndukSisipan))}</div>` : ''}
           <div><strong>Perihal:</strong> ${escapeHtml(perihal)}</div>
           ${previewConfirm ? `<div class="mt-2"><strong>Contoh nomor:</strong> <code>${escapeHtml(previewConfirm)}</code></div>` : ''}
           ${dupHtml}
@@ -1171,14 +1249,14 @@
       icon: 'question',
       showCancelButton: true,
       confirmButtonColor: '#1d5d9b',
-      confirmButtonText: 'Ya, Kunci Nomor Sekarang',
+      confirmButtonText: 'Ya, ambil nomor',
       cancelButtonText: 'Batal'
-    });
+    }) : { isConfirmed: true };
 
     if (!confirmRes.isConfirmed) return;
 
     const btn = document.getElementById('btnSubmitGenerate');
-    setButtonLoading(btn, true, 'Mengunci Nomor di Server...');
+    setButtonLoading(btn, true, 'Mengambil nomor…');
 
     try {
       const res = await apiPost({
@@ -1209,17 +1287,24 @@
       await fetchLogsAndDashboard();
       await fetchCounters(tanggalSurat.substring(0, 4), true);
 
+      const resultCard = document.getElementById('generatedResultCard');
+      if (resultCard && typeof resultCard.scrollIntoView === 'function') {
+        resultCard.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+      }
+
       Swal.fire({
+        toast: true,
+        position: 'top-end',
         icon: 'success',
-        title: 'Nomor Surat Terbit!',
-        text: res.message,
-        timer: 2200,
-        showConfirmButton: false
+        title: res.message,
+        showConfirmButton: false,
+        timer: 4000,
+        timerProgressBar: true
       });
     } catch (err) {
-      Swal.fire('Gagal Menerbitkan Nomor', err.message, 'error');
+      Swal.fire('Gagal Mengambil Nomor', err.message, 'error');
     } finally {
-      setButtonLoading(btn, false, '<i class="bi bi-lock-fill me-1"></i> Generate &amp; Kunci Nomor Surat');
+      setButtonLoading(btn, false, '<i class="bi bi-lock-fill me-1"></i> Ambil Nomor');
     }
   }
 
@@ -1274,9 +1359,9 @@
     if (total === 0) {
       tbody.innerHTML = `
         <tr>
-          <td colspan="8" class="text-center py-5 text-muted">
+          <td colspan="7" class="text-center py-5 text-muted">
             <i class="bi bi-inbox fs-2 d-block mb-2 opacity-50"></i>
-            Tidak ada rekaman surat yang sesuai dengan filter saat ini.
+            Tidak ada surat yang sesuai filter.
           </td>
         </tr>
       `;
@@ -1313,7 +1398,7 @@
         statusHtml = `
           <a href="${escapeAttr(item.file_arsip_url)}" target="_blank" rel="noopener"
              class="badge bg-success text-decoration-none">
-            <i class="bi bi-file-earmark-check-fill me-1"></i>Terarsip (Buka)
+            <i class="bi bi-file-earmark-check-fill me-1"></i>Terarsip
           </a>
         `;
       } else {
@@ -1321,7 +1406,7 @@
       }
 
       const uploadBtnHtml = !isVoid
-        ? `<button type="button" class="btn btn-outline-success btn-sm py-0 px-2 btn-open-upload"
+        ? `<button type="button" class="btn btn-ghost btn-sm btn-open-upload"
              data-id="${escapeAttr(item.id_transaksi)}"
              data-nomor="${escapeAttr(item.nomor_surat_lengkap)}"
              title="${item.status_arsip === 'TERARSIP' ? 'Ganti File Arsip' : 'Upload Arsip Digital'}"
@@ -1331,7 +1416,7 @@
         : '';
 
       const editVoidBtnHtml = (!isVoid && isOwner)
-        ? `<button type="button" class="btn btn-outline-secondary btn-sm py-0 px-2 btn-open-edit"
+        ? `<button type="button" class="btn btn-ghost btn-sm btn-open-edit"
              data-id="${escapeAttr(item.id_transaksi)}"
              title="Edit Metadata / Batalkan Nomor"
              aria-label="Edit atau batalkan nomor ${escapeAttr(item.nomor_surat_lengkap)}">
@@ -1341,8 +1426,8 @@
 
       return `
         <tr class="${isVoid ? 'row-void' : ''}">
-          <td class="text-muted">${rowNum}</td>
-          <td>
+          <td class="text-muted" data-label="No">${rowNum}</td>
+          <td data-label="Nomor Surat">
             <div class="d-flex align-items-center gap-1">
               <span class="font-monospace fw-bold text-primary nomor-surat-text">${escapeHtml(item.nomor_surat_lengkap)}</span>
               <button type="button" class="btn btn-link btn-sm p-0 text-secondary btn-copy-row-nomor"
@@ -1353,22 +1438,18 @@
             </div>
             <div>${backdateBadge}</div>
           </td>
-          <td class="text-nowrap">${escapeHtml(item.tanggal_surat)}</td>
-          <td>
+          <td class="text-nowrap" data-label="Tanggal">${escapeHtml(item.tanggal_surat)}</td>
+          <td data-label="Kategori / Tim">
             <div class="fw-semibold text-dark">${escapeHtml(item.sub_jenis)}</div>
-            <div class="extra-small text-muted font-monospace">${escapeHtml(item.kode_gabfas || '-')}</div>
+            <div class="extra-small text-muted">${escapeHtml(item.nama_tim)}${item.kode_gabfas && item.kode_gabfas !== '-' ? ' · <span class="font-monospace">' + escapeHtml(item.kode_gabfas) + '</span>' : ''}</div>
           </td>
-          <td>
-            <span class="badge bg-light text-dark border">${escapeHtml(item.kode_tim)}</span>
-            <div class="extra-small text-muted mt-1">${escapeHtml(item.nama_tim)}</div>
-          </td>
-          <td>
+          <td data-label="Perihal">
             <div class="fw-medium text-dark">${escapeHtml(item.perihal)}</div>
             ${item.penerima_mitra ? `<div class="extra-small text-primary"><i class="bi bi-person-badge me-1"></i>${escapeHtml(item.penerima_mitra)}</div>` : ''}
             ${item.keterangan ? `<div class="extra-small text-muted fst-italic">${escapeHtml(item.keterangan)}</div>` : ''}
           </td>
-          <td>${statusHtml}</td>
-          <td class="text-end text-nowrap">
+          <td data-label="Arsip">${statusHtml}</td>
+          <td class="text-end text-nowrap" data-label="Aksi">
             <div class="btn-group btn-group-sm">
               ${uploadBtnHtml}
               ${editVoidBtnHtml}
@@ -1757,7 +1838,7 @@
       if (found) {
         labelEl.innerHTML = `<i class="bi bi-check-circle-fill text-success me-1"></i><strong>${escapeHtml(found.kode_gabfas)}</strong> — ${escapeHtml(found.keterangan_fas)}`;
       } else {
-        labelEl.textContent = code ? 'Kode belum dikenali di kamus, pastikan sesuai atau pilih dari Tree Kamus.' : 'Belum ada kode klasifikasi dipilih.';
+        labelEl.textContent = code ? 'Kode belum dikenali di kamus. Periksa penulisan atau pilih dari kamus.' : '';
       }
       updateLocalLivePreview();
     });
@@ -1766,6 +1847,22 @@
       const isSisipan = e.target.value === 'SISIPAN';
       document.getElementById('sisipanIndukWrapper').classList.toggle('d-none', !isSisipan);
       updateLocalLivePreview();
+    });
+
+    function setAdvancedOpen(open) {
+      const btn = document.getElementById('btnToggleAdvanced');
+      const panel = document.getElementById('advancedOptions');
+      panel.classList.toggle('d-none', !open);
+      btn.setAttribute('aria-expanded', open ? 'true' : 'false');
+      btn.querySelector('i').className = open ? 'bi bi-chevron-down me-1' : 'bi bi-chevron-right me-1';
+    }
+    document.getElementById('btnToggleAdvanced').addEventListener('click', () => {
+      setAdvancedOpen(document.getElementById('advancedOptions').classList.contains('d-none'));
+    });
+    document.getElementById('backdateNotice').addEventListener('click', (ev) => {
+      if (!ev.target.closest('[data-open-advanced]')) return;
+      setAdvancedOpen(true);
+      document.getElementById('genModeBackdateSelect').focus();
     });
 
     document.querySelectorAll('input[name="modeGenerateCount"]').forEach((radio) => {

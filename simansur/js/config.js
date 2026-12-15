@@ -26,22 +26,10 @@ const SIMANSUR_CONFIG = {
   MAX_BATCH: 200, // harus sama dengan APP_CONFIG.MAX_BATCH di Code.gs
 
   VIEW_META: {
-    dashboard: {
-      title: 'Dashboard & Statistik',
-      subtitle: 'Ringkasan penomoran surat keluar dan kepatuhan kearsipan digital'
-    },
-    generator: {
-      title: 'Ambil Nomor Surat',
-      subtitle: 'Pilih kelompok naskah di bawah, tentukan sub-jenis surat, dan kunci nomor secara otomatis'
-    },
-    agenda: {
-      title: 'Buku Agenda & Arsip',
-      subtitle: 'Pencarian nomor surat, unggah dokumen arsip PDF/DOCX, dan ekspor laporan'
-    },
-    kamus: {
-      title: 'Kamus Klasifikasi (Gabfas)',
-      subtitle: 'Hierarki pohon kode klasifikasi arsip Fasilitatif & Substantif BPS'
-    }
+    dashboard: { title: 'Dashboard' },
+    generator: { title: 'Ambil Nomor' },
+    agenda: { title: 'Buku Agenda' },
+    kamus: { title: 'Kamus Gabfas' }
   },
 
   DEFAULT_KATEGORI: [
